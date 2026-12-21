@@ -1,0 +1,9 @@
+*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/msi-4.1.patch
+!/profiles/
+!/profiles/*.json
+!/presets/
+!/presets/*.ini
