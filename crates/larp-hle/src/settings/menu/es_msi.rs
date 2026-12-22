@@ -4,6 +4,8 @@ use larp_overlay::settings::{Control, Row, SettingsView};
 fn translate(value: &mut String) {
     let translated = match value.as_str() {
         "(unbound)" => "Sin asignar",
+        "16x anisotropic filtering" => "Filtrado anisotrópico ×16",
+        "Keeps roads, floors and walls sharp when seen at a low angle. Off uses the game's own, lower levels. Applies after a restart, which prepares some shaders again." => "Mantiene nítidas las carreteras, los suelos y las paredes vistos en ángulo. Desactivado usa los niveles originales del juego. El cambio requiere reiniciar y puede volver a preparar algunos shaders.",
         "A steady lower limit can feel smoother than a higher frame rate that jumps around." => "Un límite estable puede verse más fluido que una tasa alta con caídas.",
         "Accessory texture limit" => "Texturas de accesorios",
         "Active" => "Activo",
@@ -668,6 +670,7 @@ pub(super) fn localize(v: &mut SettingsView) {
 #[test]
 fn es_msi_menu() {
     for (a,b) in [("Graphics","Gráficos"),("Traffic density","Densidad del tráfico"),
+        ("16x anisotropic filtering", "Filtrado anisotrópico ×16"),
         ("This run: Low","Sesión actual, Bajo"),("XeSS","XeSS"),("65%","65%")] {
         let mut s = a.to_owned();
         translate(&mut s);
