@@ -527,13 +527,13 @@ $stage = Join-Path $dist ('.release-' + [guid]::NewGuid().ToString('N') + '.part
 $payload = Join-Path $stage $package
 $backup = Join-Path $stage 'previous'
 
-$rootFiles = @('vodka.exe', 'vodka-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md', 'ATTRIBUTION.md')
+$rootFiles = @('vodka.exe', 'vodka-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md', 'ATTRIBUTION.md', 'vodka-portable.txt')
 $subfolders = @{
     'profiles' = '^MSI .+\.json$'
     'presets' = '^(Combate|RC1)\.ini$'
     'linux' = '^((setup|run|common)\.sh|README\.md)$'
     'scripts' = '^get-runtimes\.ps1$'
-    'licenses' = '^(Archivo-OFL|D3D12MA-(LICENSE|NOTICES)|NIS-LICENSE|VI-Ultrawide-CREDITS)\.txt$'
+    'licenses' = '^(Archivo-OFL|D3D12MA-(LICENSE|NOTICES)|NIS-LICENSE|VI-Ultrawide-CREDITS|Opus-COPYING|libdeflate-COPYING)\.txt$'
     'shader-replace' = '^[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|interface|cbvs|srvs|tsrvs|tuavs)$'
 }
 $copies = [ordered]@{
@@ -545,6 +545,9 @@ $copies = [ordered]@{
     'README.md' = 'README.md'
     'CHANGELOG.md' = 'CHANGELOG.md'
     'ATTRIBUTION.md' = 'ATTRIBUTION.md'
+    'vodka-portable.txt' = 'vodka-portable.txt'
+    'licenses/Opus-COPYING.txt' = 'third-party\opus-1.5.2\COPYING'
+    'licenses/libdeflate-COPYING.txt' = 'third-party\libdeflate-1.27\COPYING'
     'scripts/get-runtimes.ps1' = 'scripts\get-runtimes.ps1'
     'licenses/Archivo-OFL.txt' = 'crates\larp-overlay\assets\OFL.txt'
     'licenses/D3D12MA-LICENSE.txt' = 'crates\larp-gpu\d3d12ma\LICENSE.txt'
