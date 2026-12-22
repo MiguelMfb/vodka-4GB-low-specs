@@ -10,11 +10,11 @@ Motor comunitario basado en VODKA 0.9.0, con ajustes de memoria, streaming y un 
 
 [![Descargas del EXE](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v0.9-low-specs-ui.1/VODKA-LOW-SPECS-0.9.exe?label=Descargas%20del%20EXE&color=f58220)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9-low-specs-ui.1) [![Descargas totales](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargas%20de%20archivos&color=blue)](docs/DESCARGAS.md)
 
-[Rendimiento](#rendimiento-del-video) · [Hardware](#hardware) · [Cambios](#cambios) · [Interfaz](#interfaz) · [Instalación](#instalacion) · [Compilación](#compilacion) · [Créditos](#creditos)
+[Rendimiento](#rendimiento-demostrado) · [Hardware](#hardware) · [Cambios](#cambios) · [Interfaz](#interfaz) · [Instalación](#instalacion) · [Compilación](#compilacion) · [Créditos](#creditos)
 
 </div>
 
-> **Estado experimental.** El objetivo es 30 FPS reales sostenidos sin Frame Generation. Todavía no está demostrado. El video disponible corresponde a una edición personalizada anterior RC4 **con FG activado**; sus resultados se muestran debajo con los FPS reales visibles. Las GPUs de 4 y 6 GB están por debajo de los 8 GB recomendados por upstream.
+> **Estado experimental.** El objetivo es 30 FPS reales sostenidos sin Frame Generation. Todavía no está demostrado. La prueba de juego disponible corresponde a una edición personalizada anterior RC4 **con FG activado**; sus resultados se muestran debajo con los FPS reales visibles. Las GPUs de 4 y 6 GB están por debajo de los 8 GB recomendados por upstream.
 
 ## Una edición para equipos con memoria limitada
 
@@ -24,47 +24,53 @@ El inicio reúne novedades, documentación y 17 vistas del lanzador. La galería
 
 ![Inicio de VODKA LOW SPECS 0.9, demostración con datos ficticios](https://raw.githubusercontent.com/MiguelMfb/vodka-4GB-low-specs/engine/msi-v090-tequila052/launcher/public/ui-tour/inicio.webp)
 
-<a id="rendimiento-del-video"></a>
-## Rendimiento del video: cifras y capturas reales
+<a id="rendimiento-demostrado"></a>
+## RENDIMIENTO DEL JUEGO DEMOSTRADO EN:
 
-**Origen:** video del usuario, edición personalizada; overlay **VODKA 0.9.0-rc.4**, FG activado, **DLSS 2x**, resolución interna **736 × 416** y salida **1280 × 720**. Duración: 1 min 55 s. La grabación a 60 imágenes/s no significa que el juego rinda a 60 FPS.
+### MSI Thin 15 B13UC
+
+| Procesador | Tarjeta gráfica | Memoria RAM |
+| :---: | :---: | :---: |
+| **Intel Core i5-13420H** | **NVIDIA GeForce RTX 3050 Laptop · 4 GB VRAM** | **16 GB** |
+
+Equipo confirmado por el propietario. **Edición personalizada VODKA 0.9.0-rc.4 · FG activado · DLSS 2x · resolución interna 736 × 416 → salida 1280 × 720.** Las cifras siguientes proceden de una sesión de juego de esa edición; no constituyen una prueba de la nueva build ni una comparativa A/B contra VODKA normal.
 
 ### Mejores muestras seleccionadas del contador
 
-| 00:29,004 · 37 mostrados / 19 reales | 00:30,000 · 36 mostrados / 18 reales |
+| A pie frente a viviendas · 37 mostrados / 19 reales | Desplazamiento a pie · 36 mostrados / 18 reales |
 | :---: | :---: |
 | ![Contador original: 37 FPS mostrados y 19 reales](https://raw.githubusercontent.com/MiguelMfb/vodka-4GB-low-specs/engine/msi-v090-tequila052/launcher/public/performance-clip/29s.webp) | ![Contador original: 36 FPS mostrados y 18 reales](https://raw.githubusercontent.com/MiguelMfb/vodka-4GB-low-specs/engine/msi-v090-tequila052/launcher/public/performance-clip/30s.webp) |
 
-Recortes exclusivos del contador, sin el área exterior de juego y sin alterar cifras. **Son picos seleccionados: no son promedios, máximos absolutos ni rendimiento de la nueva build.** Se excluyen los 59 FPS del menú de pausa que aparecen al final del video.
+Recortes exclusivos del contador, sin el área exterior de juego y sin alterar cifras. **Son picos seleccionados: no son promedios ni máximos absolutos.** Las lecturas del menú de pausa se excluyen del rendimiento de juego.
 
 ### Más lecturas para entender el contexto
 
 | Momento | FPS mostrados, con FG | FPS reales del overlay | Frametime real |
 | --- | ---: | ---: | ---: |
-| 00:12,5 | 27 | 13 | 75,2 ms |
-| 00:25 | 32 | 16 | 63,5 ms |
-| 00:29 | 37 | 19 | 53,6 ms |
-| 00:37,5 | 35 | 18 | 56,1 ms |
-| 00:50 | 33 | 17 | 60,5 ms |
-| 01:02,5 | 33 | 17 | 59,9 ms |
-| 01:27,5 · conducción | 29 | 14 | 69,6 ms |
-| 01:40 · conducción | 26 | 13 | 76,4 ms |
+| Recorrido exterior · muestra 1 | 27 | 13 | 75,2 ms |
+| Recorrido exterior · muestra 2 | 32 | 16 | 63,5 ms |
+| A pie frente a viviendas | 37 | 19 | 53,6 ms |
+| A pie junto a una furgoneta | 35 | 18 | 56,1 ms |
+| Recorrido exterior · muestra 3 | 33 | 17 | 60,5 ms |
+| Recorrido exterior · muestra 4 | 33 | 17 | 59,9 ms |
+| Conducción por el barrio | 29 | 14 | 69,6 ms |
+| Conducción por una avenida | 26 | 13 | 76,4 ms |
 
-El overlay también muestra presión de memoria. A los 29 s informa **VRAM llena: 4,7 GB contabilizados frente a un presupuesto de 3,3 GB**. No es una medida de capacidad física. A los 37,5 s indica RAM de 4,6 GB, memoria compartida de 1,0 GB, GPU al 89% y CPU al 45%. En el panel expandido se separan el límite interno de VRAM de 2,8 GB y el presupuesto Windows de 3,3 GB.
+El overlay también muestra presión de memoria. En el momento frente a viviendas informa **VRAM llena: 4,7 GB contabilizados frente a un presupuesto de 3,3 GB**. No es una medida de capacidad física. En la muestra junto a una furgoneta indica RAM de 4,6 GB, memoria compartida de 1,0 GB, GPU al 89% y CPU al 45%. En el panel expandido se separan el límite interno de VRAM de 2,8 GB y el presupuesto Windows de 3,3 GB.
 
-| Indicadores móviles del overlay | 00:37,5 | 01:02,5 |
+| Indicadores móviles del overlay | Junto a una furgoneta | Recorrido exterior · muestra 4 |
 | --- | ---: | ---: |
 | 1% low | 5 FPS | 10 FPS |
 | 0,1% low | 2 FPS | 6 FPS |
 | Peor frame del último minuto | 573,1 ms | 155,0 ms |
 
-Estos indicadores pertenecen a sus ventanas móviles; **no son percentiles calculados para todo el video**. El peor frame tampoco es el p99. Las muestras muestran exteriores diurnos, desplazamiento a pie y conducción; no validan noche, lluvia, interiores o sesiones prolongadas.
+Estos indicadores pertenecen a sus ventanas móviles; **no son percentiles calculados para toda la sesión**. El peor frame tampoco es el p99. Las muestras muestran exteriores diurnos, desplazamiento a pie y conducción; no validan noche, lluvia, interiores o sesiones prolongadas.
 
 ### ¿Cuántos FPS mejora frente a VODKA 0.9.0 normal?
 
-**Todavía no hay una ganancia A/B medida.** El video no contiene una ejecución equivalente de VODKA normal ni de la nueva build. No permite publicar un «+X FPS» o un porcentaje de mejora. Las políticas nuevas buscan reducir presión de memoria, trabajo repetido y tirones; una escena limitada por GPU puede mantener el mismo promedio o presentar regresiones.
+**Todavía no hay una ganancia A/B medida.** Esta prueba no incluye una ejecución equivalente de VODKA normal ni de la nueva build. No permite publicar un «+X FPS» o un porcentaje de mejora. Las políticas nuevas buscan reducir presión de memoria, trabajo repetido y tirones; una escena limitada por GPU puede mantener el mismo promedio o presentar regresiones.
 
-La meta de 30 FPS reales supone unos **33,3 ms por frame**. El perfil sin FG limita a 30 FPS, pero no garantiza alcanzarlos. [Informe del video con procedencia, hash y límites](docs/PRUEBA-VIDEO.md).
+La meta de 30 FPS reales supone unos **33,3 ms por frame**. El perfil sin FG limita a 30 FPS, pero no garantiza alcanzarlos. [Informe de la prueba con procedencia y límites](docs/PRUEBA-VIDEO.md).
 
 <a id="hardware"></a>
 ## Hardware: equipo usado, objetivo y GPU candidatas
@@ -74,14 +80,13 @@ La meta de 30 FPS reales supone unos **33,3 ms por frame**. El perfil sin FG lim
 | Contexto | Configuración identificada | Qué demuestra |
 | --- | --- | --- |
 | Equipo local de compilación y tests | **MSI Thin A15 B7UC · AMD Ryzen 5 7535HS · NVIDIA RTX 3050 Laptop · 16 GB de RAM instalados, unos 15,2 GiB visibles para Windows** | Compilación y tests de código. No se ejecutó el juego aquí durante esta actualización. |
-| Referencia solicitada para optimizar | **MSI Thin 15 B13UC · Intel Core i5-13420H · RTX 3050 Laptop 4 GB · 16 GB RAM** | Hardware objetivo; sin partida de la nueva build validada en esa configuración. |
-| Video personalizado RC4 con FG | El overlay identifica versión, resolución y contadores, **no el modelo exacto de GPU/CPU ni el preset completo** | Lecturas de esa grabación; no se atribuyen a un modelo de tarjeta sin identificarlo. |
+| Prueba de juego y hardware objetivo | **MSI Thin 15 B13UC · Intel Core i5-13420H · RTX 3050 Laptop 4 GB · 16 GB RAM**, confirmado por el propietario | Sesión RC4 personalizada con FG activado y resultados anteriores. La nueva build sigue pendiente de una partida de validación en ese equipo. |
 
 ### Gráficas de portátil priorizadas para evaluar
 
 | GPU NVIDIA GeForce de portátil | VRAM dedicada | Prioridad y estado |
 | --- | --- | --- |
-| **RTX 3050 Laptop GPU** | **4 GB** | Objetivo principal de recursos limitados; experimental. |
+| **RTX 3050 Laptop GPU** | **4 GB** | Prueba de juego RC4 con FG en el MSI Thin 15 B13UC confirmado por el propietario; nueva build pendiente de validación. |
 | **RTX 3050 Laptop GPU** | **6 GB**, según variante | Objetivo con mayor margen de VRAM; sin partida validada de esta edición. |
 | **RTX 3050 Ti Laptop GPU** | **4 GB** | Candidata para evaluación; sin benchmark publicado de esta edición. |
 | **RTX 3060 Laptop GPU** | **6 GB** | Candidata; comprobar TGP, driver y funciones D3D12. |
@@ -93,7 +98,7 @@ Son objetivos de evaluación, **no una certificación de compatibilidad ni una r
 
 | Equipo | Variantes de interés | Estado |
 | --- | --- | --- |
-| MSI Thin 15 B13UC-1000US | Core i5-13420H, RTX 3050 Laptop 4 GB, 16 GB DDR4 | Referencia solicitada. |
+| MSI Thin 15 B13UC | Core i5-13420H, RTX 3050 Laptop 4 GB, 16 GB RAM | Equipo confirmado para la prueba RC4 con FG. El SKU B13UC-1000US se documenta como referencia de fabricante. |
 | Lenovo IdeaPad Gaming 3 15ACH6 | RTX 3050 Ti 4 GB o RTX 3060 6 GB | Revisar SKU y RAM instalada. |
 | Lenovo LOQ 15ARP10E | RTX 3050 6 GB o RTX 4050 6 GB | Candidato, sin partida validada. |
 | Lenovo LOQ 16IRH8 | RTX 3050 6 GB o RTX 4050 6 GB | Candidato, sin partida validada. |
@@ -282,7 +287,7 @@ Edición comunitaria independiente; no es una publicación oficial de skuza-oss,
 
 ## Documentación, descargas y aportaciones
 
-[Hardware y fuentes](docs/HARDWARE.md) · [Diferencias técnicas](docs/DIFERENCIAS-0.9.md) · [Informe del video](docs/PRUEBA-VIDEO.md) · [FAQ](docs/FAQ.md) · [Datos del proyecto para herramientas de IA](llms.txt)
+[Hardware y fuentes](docs/HARDWARE.md) · [Diferencias técnicas](docs/DIFERENCIAS-0.9.md) · [Informe de rendimiento](docs/PRUEBA-VIDEO.md) · [FAQ](docs/FAQ.md) · [Datos del proyecto para herramientas de IA](llms.txt)
 
 Los contadores muestran **descargas de archivos, no personas únicas**: incluyen repeticiones, bots y verificaciones. No se añade seguimiento al ejecutable. [Cómo consultar el número exacto por asset](docs/DESCARGAS.md).
 
