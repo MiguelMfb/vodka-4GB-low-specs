@@ -71,13 +71,11 @@ import {
   getTopbarSubtitle,
   launchProcess,
   mountShell,
-  playBrandIntro,
   redrawFilteredSettings,
   renderPane,
   runAction,
   selectTab, navigate, selectSub,
   setPaletteOpen,
-  startBootSplash,
   syncWindowMaxState,
   updateChrome,
   updatePaletteTrigger,
@@ -107,7 +105,8 @@ import './theme.css'
 import './style.css'
 import './shell.css'
 import './redesign.css'
-import './brand-dawn.css'
+import { showLowSpecsWelcome } from './welcome'
+import './welcome.css'
 import { showRow, stepRow } from './pages/settings/selector'
 
 function wireEvents(): void {
@@ -556,8 +555,6 @@ function handleProcessStatus(payload: DiagnosticStatus): void {
 }
 
 async function main(): Promise<void> {
-  // Start Dawn splash as soon as the window paints while bootstrap runs underneath.
-  startBootSplash()
   // Quick play can already be running or finishing as the UI opens.
   const deliverStartupStatus = await listenForProcessStatus(handleProcessStatus)
   state.boot = await invoke<Bootstrap>('bootstrap')
@@ -568,7 +565,6 @@ async function main(): Promise<void> {
   await setLanguage(state.config.language, state.boot.systemLanguage).catch(() => setLanguage('en', null))
   if (state.boot.platform?.importPath) {
     applyThemeToDocument(state.config.theme)
-    playBrandIntro()
     await resolvePendingImport(app)
   }
   mountShell()
@@ -597,7 +593,7 @@ async function main(): Promise<void> {
   renderPane()
   void syncWindowMaxState()
   await applyUiScale()
-  playBrandIntro()
+  showLowSpecsWelcome()
   window.addEventListener('resize', () => {
     void syncWindowMaxState()
     void applyUiScale()
@@ -661,5 +657,4 @@ void main().catch(error => {
     notice.append(close)
     app.replaceChildren(notice)
   }
-  playBrandIntro()
 })

@@ -80,61 +80,6 @@ const pages: Record<Tab, { label: string; icon: string; page: Page }> = {
 }
 
 const app = document.querySelector<HTMLDivElement>('#app')!
-let splashStartedAt: number | null = null
-let splashDismissRequested = false
-let splashDismissed = false
-
-function dismissSplashNow(): void {
-  if (splashDismissed) return
-  splashDismissed = true
-  const splash = el('boot-splash')
-  if (!splash) return
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-    splash.remove()
-    return
-  }
-  splash.classList.add('is-leaving')
-  const cleanup = () => splash.remove()
-  splash.addEventListener('transitionend', cleanup, { once: true })
-  window.setTimeout(cleanup, 240)
-}
-
-function scheduleSplashDismiss(): void {
-  if (!splashDismissRequested || splashDismissed) return
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-    dismissSplashNow()
-    return
-  }
-  if (splashStartedAt === null) return
-  // Dissolve as soon as Dawn's 483ms animation completes (no extra hold).
-  const remaining = Math.max(0, 490 - (performance.now() - splashStartedAt))
-  window.setTimeout(dismissSplashNow, remaining)
-}
-
-function startBootSplash(): void {
-  const splash = el('boot-splash')
-  if (!splash || splashDismissed || splashStartedAt !== null) return
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-    splashStartedAt = performance.now()
-    scheduleSplashDismiss()
-    return
-  }
-  const begin = () => {
-    if (splashDismissed || splashStartedAt !== null) return
-    splash.classList.add('is-playing')
-    splashStartedAt = performance.now()
-    scheduleSplashDismiss()
-  }
-  const kick = () => requestAnimationFrame(begin)
-  if (document.visibilityState === 'hidden') {
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState !== 'hidden') kick()
-    }, { once: true })
-  } else {
-    kick()
-  }
-}
-
 function getPageTitleHtml(): string {
   return esc(state.tab === 'Play' ? playHeading()[0] : t(state.tab))
 }
@@ -1011,7 +956,7 @@ function mountShell(): void {
       </div>
 
       <header class="top" data-tauri-drag-region>
-        <div class="brand" data-tauri-drag-region>${brandMark}<b data-tauri-drag-region>VODKA</b></div>
+        <div class="brand" data-tauri-drag-region>${brandMark}<b data-tauri-drag-region>VODKA <span class="brand-edition">LOW SPECS</span></b></div>
         <nav class="nav" role="tablist" aria-label="${tx('Primary views')}">
           <span class="slab"></span>
           ${primary.map(id => `<button class="nv" id="tab-${id}" role="tab" data-tab="${id}" aria-controls="pane"
@@ -1099,12 +1044,6 @@ function mountShell(): void {
   }
 }
 
-function playBrandIntro(): void {
-  splashDismissRequested = true
-  startBootSplash()
-  scheduleSplashDismiss()
-}
-
 async function changeLanguage(value: string): Promise<void> {
   const revision = state.updateRevision
   const scroll = el('canvas')?.scrollTop ?? 0
@@ -1146,12 +1085,10 @@ export {
   getTopbarSubtitle,
   launchProcess,
   mountShell,
-  playBrandIntro,
   renderPane,
   runAction,
   selectTab,
   setPaletteOpen,
-  startBootSplash,
   syncWindowMaxState,
   updateChrome,
   updatePaletteTrigger,

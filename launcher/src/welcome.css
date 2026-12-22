@@ -1,0 +1,26 @@
+/* Lightweight welcome: incumbent palette and type, no backdrop blur or animation. */
+.low-specs-welcome {
+  box-sizing: border-box;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: clamp(20px, 4vw, 32px);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  color: var(--fg);
+}
+.low-specs-welcome::backdrop { background: rgb(0 0 0 / 65%); }
+.low-specs-welcome h1 {
+  margin: 0 0 12px;
+  font: italic 900 clamp(22px, 4vw, 30px)/1.15 Archivo, system-ui;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.low-specs-welcome p { margin: 0; line-height: 1.6; }
+.low-specs-welcome ol { margin: 24px 0; padding-inline-start: 24px; line-height: 1.6; }
+.low-specs-welcome li + li { margin-top: 10px; }
+.low-specs-welcome .welcome-note { color: var(--fg-muted); font-size: 13px; }
+.low-specs-welcome form { display: flex; justify-content: flex-end; margin-top: 24px; }
+.low-specs-welcome :focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+.brand-edition { display: block; margin-top: 4px; font: 700 10px/1 Archivo, system-ui; letter-spacing: 0.04em; }
