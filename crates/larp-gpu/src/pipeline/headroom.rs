@@ -117,3 +117,8 @@ mod tests {
         assert_eq!(sampler.sample(MAX_AGE, now, || Some((2, 1))), Some((2, 1, 0)));
     }
 }
+
+/// PSOs retained in host memory, excluding discarded startup warmups.
+pub(crate) fn retained_pipelines() -> u64 {
+    super::make::live_count()
+}

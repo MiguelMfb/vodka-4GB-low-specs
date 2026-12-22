@@ -718,7 +718,7 @@ mod sampler {
                 vram: groups.map(|[local, _]| super::vram(local)),
                 shared: groups.and_then(|[_, [budget, used, ..]]| (used >= 1 << 29).then_some((used, budget))),
                 frame_warp: crate::framewarp::overlay_stats().map(frame_warp),
-                pipelines: pipelines(crate::pipeline::host_counts(), crate::pipeline::live_host_count()),
+                pipelines: pipelines(crate::pipeline::host_counts(), crate::pipeline::headroom::retained_pipelines()),
             }
         }
     }
