@@ -2,7 +2,9 @@
 
 Grabación de 115,436 s, 1280 × 720 a 60 imágenes/s de captura. Esa frecuencia del archivo no es el rendimiento del juego. SHA-256 del original: `40d76d7c419c98cd2ed3a5b13ddbf0d03c17b9f60b94f86ae5c1eb450ac299f7`. No se publica el video completo ni la ruta privada del usuario.
 
-El usuario identifica una edición personalizada con **FG activado** y confirma el equipo: **MSI Thin 15 B13UC, Intel Core i5-13420H, NVIDIA RTX 3050 Laptop de 4 GB y 16 GB de RAM**. La identificación del equipo procede del propietario, no de inferir el modelo a partir del presupuesto de memoria. El overlay identifica **VODKA 0.9.0-rc.4**, DLSS 2x, resolución interna 736 × 416 y salida 1280 × 720. Es evidencia de esa sesión anterior, no de la nueva build LOW SPECS 0.9 ni una comparativa contra 0.9.0 normal. El TGP, driver y preset completo no quedan establecidos.
+El usuario identifica una edición personalizada con **FG activado** y confirma el equipo: **MSI Thin 15 B13UC, Intel Core i5-13420H, NVIDIA RTX 3050 Laptop de 4 GB y 16 GB de RAM**. La identificación del equipo procede del propietario, no de inferir el modelo a partir del presupuesto de memoria. El overlay identifica **VODKA 0.9.0-rc.4**, DLSS 2x, resolución interna 736 × 416 y salida 1280 × 720. Es evidencia de esa sesión anterior, no de la nueva build LOW SPECS 0.9 ni una comparativa contra 0.9.0 normal. El TGP y driver no quedan establecidos.
+
+**Configuración de la prueba confirmada por el propietario:** escalado en modo **Equilibrado**; **iluminación, texturas, sombras y el resto de ajustes gráficos en Medio**. Frame Generation estaba **activado**. Estas condiciones acompañan a los resultados publicados; no se atribuyen a ajustes altos o ultra ni a FG desactivado.
 
 ## Capturas seleccionadas
 

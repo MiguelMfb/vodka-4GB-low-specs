@@ -37,6 +37,17 @@ El inicio reúne novedades, documentación y 17 vistas del lanzador. La galería
 
 Equipo confirmado por el propietario. **Edición personalizada VODKA 0.9.0-rc.4 · FG activado · DLSS 2x · resolución interna 736 × 416 → salida 1280 × 720.** Las cifras siguientes proceden de una sesión de juego de esa edición; no constituyen una prueba de la nueva build ni una comparativa A/B contra VODKA normal.
 
+**Estos resultados se lograron con escalado en modo Equilibrado y calidad gráfica en Medio**, según la configuración confirmada por el propietario:
+
+| Ajuste | Configuración utilizada |
+| --- | --- |
+| Modo de escalado | **Equilibrado** |
+| Iluminación | **Medio** |
+| Texturas | **Medio** |
+| Sombras | **Medio** |
+| Resto de ajustes gráficos | **Medio** |
+| Frame Generation | **Activado** |
+
 ### Mejores muestras seleccionadas del contador
 
 | A pie frente a viviendas · 37 mostrados / 19 reales | Desplazamiento a pie · 36 mostrados / 18 reales |
