@@ -121,9 +121,23 @@ impl Spares {
     /// eighth of it: the cache is charged for whole buffers. Empty, and its
     /// old bytes are never exposed.
     fn take(&mut self, size: usize) -> Option<Vec<u8>> {
-        let (i, _) = self.idle.iter().enumerate()
-            .filter(|(_, data)| (size..=size + size / 8).contains(&data.capacity()))
-            .min_by_key(|(_, data)| data.capacity())?;
+        let mut best = None;
+        let mut best_capacity = usize::MAX;
+        for (i, data) in self.idle.iter().enumerate() {
+            let capacity = data.capacity();
+            // Equal-sized recycled outputs are common. An exact fit is the
+            // global minimum; don't scan the rest of the pool under its mutex.
+            // Keep the first equal candidate, as min_by_key did.
+            if capacity == size {
+                best = Some(i);
+                break;
+            }
+            if capacity > size && capacity <= size + size / 8 && capacity < best_capacity {
+                best = Some(i);
+                best_capacity = capacity;
+            }
+        }
+        let i = best?;
         let data = self.idle.remove(i);
         self.bytes -= data.capacity();
         Some(data)
@@ -987,6 +1001,88 @@ pub(super) mod tests {
             assert!(spares.idle.iter().all(Vec::is_empty));
             (spares.idle.len(), spares.bytes)
         })
+    }
+
+    #[test]
+    fn spare_exact_fit_preserves_minimum_and_first_equal_selection() {
+        // Mix exact fits, too-small/large buffers and equal slack fits. The
+        // selected allocation identity and FIFO order must match the old scan.
+        for size in [4096, 8192, 65536] {
+            let candidates = [size - 1, size, size + size / 16,
+                size + size / 8, size + size / 8 + 1];
+            for seed in 0..128usize {
+                let mut pool = Spares::new();
+                let mut state = seed as u64 + 1;
+                for _ in 0..16 {
+                    state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    pool.put(Vec::with_capacity(candidates[(state >> 32) as usize % candidates.len()]));
+                }
+                while !pool.idle.is_empty() {
+                    let expected = pool.idle.iter().enumerate()
+                        .filter(|(_, data)| (size..=size + size / 8).contains(&data.capacity()))
+                        .min_by_key(|(_, data)| data.capacity())
+                        .map(|(i, data)| (i, data.as_ptr(), data.capacity()));
+                    let old_bytes = pool.bytes;
+                    let got = pool.take(size);
+                    match expected {
+                        Some((i, ptr, capacity)) => {
+                            let data = got.expect("same admissible allocation");
+                            assert_eq!((data.as_ptr(), data.capacity(), data.len()), (ptr, capacity, 0));
+                            assert_eq!(pool.bytes, old_bytes - capacity);
+                            assert!(pool.bytes <= SPARE_BYTES && pool.idle.len() <= SPARE_COUNT);
+                            assert!(i <= pool.idle.len());
+                        }
+                        None => { assert!(got.is_none()); break; }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "synthetic full spare-pool workload, not a game benchmark"]
+    fn spare_reuse_workload_benchmark() {
+        use std::hint::black_box;
+        use std::time::Instant;
+        fn previous(pool: &mut Spares, size: usize) -> Option<Vec<u8>> {
+            let (i, _) = pool.idle.iter().enumerate()
+                .filter(|(_, data)| (size..=size + size / 8).contains(&data.capacity()))
+                .min_by_key(|(_, data)| data.capacity())?;
+            let data = pool.idle.remove(i);
+            pool.bytes -= data.capacity();
+            Some(data)
+        }
+        fn run(take: fn(&mut Spares, usize) -> Option<Vec<u8>>, size: usize, capacity: usize, count: usize) -> u128 {
+            let mut pool = Spares::new();
+            for _ in 0..count { pool.put(Vec::with_capacity(capacity)); }
+            assert_eq!(pool.idle.len(), count);
+            let start = Instant::now();
+            for _ in 0..200_000 {
+                let data = take(black_box(&mut pool), black_box(size)).unwrap();
+                // Real pool operation: remove the allocation, update accounting
+                // and return it; allocation and data initialization are outside.
+                pool.put(black_box(data));
+            }
+            black_box(pool);
+            start.elapsed().as_nanos()
+        }
+        for (size, capacity, count) in [(4096, 4096, 64), (65536, 65536, 16),
+            (65536, 65536, 1), (65536, 69632, 15)] {
+            let mut old = Vec::new();
+            let mut new = Vec::new();
+            for i in 0..5 {
+                // Alternate order to reduce systematic temperature/order bias.
+                if i % 2 == 0 {
+                    old.push(run(previous, size, capacity, count));
+                    new.push(run(Spares::take, size, capacity, count));
+                } else {
+                    new.push(run(Spares::take, size, capacity, count));
+                    old.push(run(previous, size, capacity, count));
+                }
+            }
+            old.sort(); new.sort();
+            eprintln!("spare reuse synthetic size={size} capacity={capacity} count={count} iterations=200000 median_old_ns={} median_new_ns={}", old[2], new[2]);
+        }
     }
 
     #[test]
