@@ -5,7 +5,7 @@
   "base_revision": "e71f45ab581e2a6e4562e3dd4413ee72a29add5b",
   "rc4_revision": "2c103816123d2fb1e4d79acba11674e3e5d9d4dc",
   "candidate": "worktree matching committed selected inputs",
-  "inventory_sha256": "757f4ac078000ad715f83d6fa9d64771a548434b11a7c4fb0f7899978e6d57b2",
+  "inventory_sha256": "b6bedc5aa6681f4b9d2ee70833c619d88d3cd094bc68e457ee770afb869a9cf5",
   "translator_dependency_graph_sha256": "90bb04188eb2e333d017e0a45db195e1ac306c3a823ef703ef5208dc885fb546",
   "translator_dependency_graph_matches_stable": true,
   "stable_to_candidate": {
@@ -28,7 +28,7 @@
     ]
   },
   "files_sha256": {
-    "Cargo.lock": "2a84504acda384799e2108cb0c0d1310bf9a5827d1bff95ca321f28b28ff71d3",
+    "Cargo.lock": "6f062f0c14dc7b41f42d9d682b3eb611ca42bc9cb638531e9172989bc1178496",
     "Cargo.toml": "d248b0d5a2fe596b28af6548d272862e5c9f8c2af82ed6c632be11e234ef0e4d",
     "apps/larp/build.rs": "f1a4555b32765cfb00a8510c9b3a32e1b8d45756618bdfa982a9bbc7d72bd720",
     "crates/larp-gpu/src/pipeline/blobs.rs": "7d3a41986849675e40a0620477979814e54f44d13096a872edfbcd50551744aa",
