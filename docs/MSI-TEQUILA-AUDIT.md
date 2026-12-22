@@ -37,6 +37,34 @@ y no se utiliza como presupuesto ni sincronización.
 
 ## Optimización anterior de Tequila 0.5.1
 
+## DirectStorage y descriptores
+
+| Donante | Decisión | Adaptación y límites |
+| --- | --- | --- |
+| `5f62b8b32cdfad6b824b3ecb1a58e6eda0aa79b4` | Adaptado en `f75ff9f` y `1f6d5df` | Se cobra el intermediario zlib→BCPack mayor que el límite de retención, incluso con fuente prestada. Ante una allocation fallida, se liberan buffers idle y copias opcionales del escritor y se reintenta una sola vez. Se preservan fuentes vivas, Arcs decodificados activos, reservas del batch del escritor, formatos persistentes y backoff de lecturas VODKA. |
+| `ff4b9ef5255a735cdae7c3566526b74cacb5395f` de 0.5.1 | Adaptado parcialmente en `2374348` | La caché decodificada usa una entrada HashMap por búsqueda y reserva según el prefijo verificado; conserva reciclaje de spares y presión RAM VODKA. Se difiere la máscara de batches del escritor: VODKA separa segmentos zlib, compactación sparse y `append_zlib`, mientras el donante parte de otro modelo de pares de archivos. No existe `prefetch.rs` aquí; no se reintrodujo. |
+| `e05e4e283cbea1a742e66bf5e06858cbbace6482` de 0.5.1 | Adaptado parcialmente en `6ecefb1` | Se indexan destinos tras liberar el mutex del batch productor; una terminación sin staging no consume su despertar pendiente; estados consecutivos reutilizan el primer read y evitan dividir errores inexistentes. Se conserva el cálculo de presión por frentes y la prioridad de barreras VODKA, sin importar la contabilidad escalar incremental del donante. |
+| `bf175f3e95e19a7517764c7e87e00fec88261457` | Adaptado en `748a340` | Los descriptores fallback por lista verifican la versión del handle mip antes de reutilizarlos. Los slots y recursos ya nombrados por draws anteriores siguen retenidos; no se modifican sus descriptores. |
+| `80ebc6ce1b813a84d147aa0336dc92c9ce33095e` | Adaptado en `82183f5`; rechazo de replay UAV ya presente | Se revalida toda la época tras resolver bindings, manteniendo las guardas ResolveOnce y contenido VODKA. Sus rutas quick, fast y staged ya deshabilitan replay estable de UAV. |
+| `24d09388c9af23aef3d84a4e2c4ad7c5551bf8b1` | Adaptado en `df9fe68` | Si una lectura fija excede el descriptor CBV, se crea un snapshot con cola cero sin reutilizar la copia corta. Mantiene snapshots prelude de frame heaps, orden de GPU writes y límite de lectura CPU de upload blocks VODKA. No cambia shaders ni la metadata del traductor. |
+| `8451a731df932fb348cb1529f992e9d9c4c78402` | Diferido: el fallo concreto no existe en esta base | VODKA tiene `IDLE_FRAMES = 4`, touch monotónico y `claim_idle` que revalida publicación y usos tardíos. No tiene `LARP_STAGE_FAST`, ventana coarsened de ocho frames ni acortamiento por presión VRAM del donante. No se añadió una política paralela ni flags sin consumidor. |
+
+Las regresiones nuevas cubren staging de intermediarios para fuentes de archivo
+y prestadas, reintento único y conservación de la fuente activa, descarte de
+copias pendientes sin perder el batch activo, estados consecutivos con errores
+fuera de orden y despertares de staging. La caché conserva las pruebas existentes
+de churn, referencias activas y carreras entre decodificaciones. Ningún cambio
+activa escrituras zlib persistentes por defecto ni altera los límites de RAM.
+
+Una revisión independiente de fuentes de los tres commits de descriptores no
+encontró defectos bloqueantes. Se contrastaron los consumidores de las versiones
+mip, invalidación `PUBLISHED`, placeholders, caché de vistas tipadas, snapshots
+prelude y relleno CBV. Las pruebas de código no sustituyen una ejecución real
+de streaming concurrente ni de rendering; su estado de ejecución lo registra el
+coordinador en la validación del candidato.
+
+## Concurrencia anterior de Tequila 0.5.1
+
 | Donante | Decisión | Prerrequisitos y solapamientos |
 | --- | --- | --- |
 | `d33dea598170a419a3b6e24db981dab153bfee81` reset por reaper y excedentes afines | Diferido | El donante parte de pools TLS afines con referencias Weak, límites por tipo y estado de reset diferido. VODKA usa `Home`, `Taken`, leases y `free` con reset tras devolver la última lease; la carrera de fence está protegida por su propio historial (`08a579b`, `c859a81`). No sustituir `allocators.rs` ni mover Reset por nombre de hilo sin portar y comprobar el protocolo completo. |
