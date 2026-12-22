@@ -1,0 +1,18 @@
+{
+  "build_id": "REPLACE_WITH_CAPTURED_BUILD_ID",
+  "gameplay": false,
+  "conditions": {
+    "hardware": "unknown",
+    "driver": "unknown",
+    "windows": "unknown",
+    "resolution": "unknown",
+    "graphics_settings": "unknown",
+    "power_plan": "unknown",
+    "scene": "unknown",
+    "cache_state": "unknown",
+    "frame_generation": "unknown",
+    "frame_warp": "unknown",
+    "capture_tool_version": "unknown"
+  },
+  "telemetry": {}
+}
