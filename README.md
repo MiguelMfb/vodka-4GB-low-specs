@@ -25,6 +25,8 @@ LOW SPECS conserva la base completa de VODKA 0.9.0 y adapta correcciones compati
 
 El inicio reúne novedades, documentación y 17 vistas del lanzador. La galería usa imágenes WebP locales, navegación manual y carga una captura al desplegarse; al cerrarla retira su fuente. No se ha medido una reducción de RAM real de la aplicación.
 
+![Inicio de VODKA LOW SPECS 0.9, demostración con datos ficticios](https://raw.githubusercontent.com/MiguelMfb/vodka-4GB-low-specs/engine/msi-v090-tequila052/launcher/public/ui-tour/inicio.webp)
+
 <a id="rendimiento-del-video"></a>
 ## Rendimiento del video: cifras y capturas reales
 
@@ -174,9 +176,7 @@ TypeScript y Vite correctos. El informe de la release registra el commit y Build
 
 Capturas generadas por código desde los componentes web reales, con **datos ficticios de demostración**. No se abrió el lanzador nativo para generarlas. No son mediciones de hardware ni capturas del juego.
 
-### Inicio y ajustes gráficos
-
-![Inicio de VODKA LOW SPECS 0.9 con novedades y documentación](https://raw.githubusercontent.com/MiguelMfb/vodka-4GB-low-specs/engine/msi-v090-tequila052/launcher/public/ui-tour/inicio.webp)
+### Ajustes gráficos · Inicio al comienzo del README
 
 ![Ajustes gráficos del lanzador, datos de demostración](https://raw.githubusercontent.com/MiguelMfb/vodka-4GB-low-specs/engine/msi-v090-tequila052/launcher/public/ui-tour/graficos.webp)
 
