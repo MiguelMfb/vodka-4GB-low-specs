@@ -51,6 +51,25 @@ try {
         'crates/larp-gpu/d3d12ma/LICENSE.txt', 'crates/larp-gpu/d3d12ma/NOTICES.txt')) {
         Set-FixtureFile $file 'fixture'
     }
+    # Exercise real portable profile names and bytes, including non-ASCII names.
+    $repository = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '../..')).FullName
+    $msiCopies = [ordered]@{
+        'ATTRIBUTION.md' = 'ATTRIBUTION.md'
+        'vodka-portable.txt' = 'vodka-portable.txt'
+        'presets/Combate.ini' = 'presets/Combate.ini'
+        'presets/RC1.ini' = 'presets/RC1.ini'
+        'licenses/Opus-COPYING.txt' = 'third-party/opus-1.5.2/COPYING'
+        'licenses/libdeflate-COPYING.txt' = 'third-party/libdeflate-1.27/COPYING'
+    }
+    $profiles = @(Get-ChildItem -LiteralPath (Join-Path $repository 'profiles') -File -Filter 'MSI *.json')
+    if ($profiles.Count -ne 9) { throw "Expected nine maintained MSI profiles, found $($profiles.Count)." }
+    foreach ($profile in $profiles) { $msiCopies["profiles/$($profile.Name)"] = "profiles/$($profile.Name)" }
+    $msiFiles = @($msiCopies.Keys)
+    foreach ($name in $msiFiles) {
+        $destination = Join-Path $fixture $msiCopies[$name]
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))
+        Copy-Item -LiteralPath (Join-Path $repository $msiCopies[$name]) -Destination $destination
+    }
     $archivoLicense = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../crates/larp-overlay/assets/OFL.txt'))
     Set-FixtureFile 'crates/larp-overlay/assets/OFL.txt' $archivoLicense
     $nisLicense = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../crates/larp-gpu/src/nis/LICENSE.txt'))
@@ -356,6 +375,26 @@ public class ManifestFixture {
     if ($sums -ne "$((Get-FileHash -LiteralPath $zip).Hash)  vodka-win64.zip") { throw 'Incorrect sums.' }
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
+        $packagedMsi = @($archive.Entries.FullName | Where-Object {
+            $_ -like 'profiles/*' -or $_ -like 'presets/*' -or
+            $_ -in @('ATTRIBUTION.md', 'vodka-portable.txt', 'licenses/Opus-COPYING.txt', 'licenses/libdeflate-COPYING.txt')
+        })
+        if (Compare-Object $msiFiles $packagedMsi) { throw "Unexpected MSI payload: $packagedMsi" }
+        $hasher = [Security.Cryptography.SHA256]::Create()
+        try {
+            foreach ($name in $msiFiles) {
+                $stream = $archive.GetEntry($name).Open()
+                try { $digest = [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '') }
+                finally { $stream.Dispose() }
+                if ($digest -cne (Get-FileHash -LiteralPath (Join-Path $repository $msiCopies[$name])).Hash) {
+                    throw "Changed MSI payload bytes: $name"
+                }
+                $staged = Join-Path $fixture "dist/vodka-win64/$name"
+                if ($digest -cne (Get-FileHash -LiteralPath $staged).Hash) {
+                    throw "Staged and archived MSI payload differ: $name"
+                }
+            }
+        } finally { $hasher.Dispose() }
         $reader = [IO.StreamReader]::new($archive.GetEntry('licenses/Archivo-OFL.txt').Open())
         try {
             if ($reader.ReadToEnd() -cne $archivoLicense) { throw 'Changed standalone Archivo license.' }
