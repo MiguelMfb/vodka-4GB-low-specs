@@ -500,7 +500,9 @@ function wireEvents(): void {
   }, 2500)
 
   window.setInterval(() => {
-    if (!state.process?.active || !state.telemetry.startedAt) return
+    // Process/log listeners keep collecting while the game owns the screen.
+    // Only skip repainting this hidden launcher; no preparation is paused.
+    if (document.hidden || !state.process?.active || !state.telemetry.startedAt) return
     updateTopbarLiveChip()
     updateShaderDrawer()
   }, 1000)
