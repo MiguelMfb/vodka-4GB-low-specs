@@ -1,0 +1,85 @@
+diff --git a/crates/larp-gpu/src/texevents.rs b/crates/larp-gpu/src/texevents.rs
+index 9a2fc22a93488b87256790de953c5855d3f0c68b..c542093b00899662c880ba89a6ea006a0841fe9f 100644
+--- a/crates/larp-gpu/src/texevents.rs
++++ b/crates/larp-gpu/src/texevents.rs
+@@ -360,15 +360,48 @@ fn unaligned_blocks() -> bool {
+ /// Shapes by description key, first level shown and whether the texture is
+ /// a mip handle's (`crate::mips`); `None`: the layout library does not know
+ /// the description.
+-static SHAPES: Mutex<BTreeMap<([u32; 14], u32, bool), Option<Arc<Shape>>>> = Mutex::new(BTreeMap::new());
++// Adapted from recompdev/tequila 0f20cf2f1f34d1109984d48d7e28a13db1862260
++// (GPL-3.0), for VODKA 0.9.0's older Shape layout.
++type ShapeKey = ([u32; 14], u32, bool);
++const MAX_SHAPES: usize = 4096;
++
++#[derive(Default)]
++struct ShapeCache {
++    entries: BTreeMap<ShapeKey, Option<Arc<Shape>>>,
++    order: VecDeque<ShapeKey>,
++}
++
++static SHAPES: Mutex<ShapeCache> = Mutex::new(ShapeCache {
++    entries: BTreeMap::new(),
++    order: VecDeque::new(),
++});
++
++fn cache_shape(cache: &Mutex<ShapeCache>, key: ShapeKey, made: Option<Arc<Shape>>) -> Option<Arc<Shape>> {
++    let mut cache = cache.lock().unwrap_or_else(|e| e.into_inner());
++    // A concurrent miss may have populated this key during construction.
++    if let Some(hit) = cache.entries.get(&key) {
++        return hit.clone();
++    }
++    let retired = if cache.order.len() == MAX_SHAPES {
++        let oldest = cache.order.pop_front().unwrap();
++        cache.entries.remove(&oldest)
++    } else {
++        None
++    };
++    cache.order.push_back(key);
++    cache.entries.insert(key, made.clone());
++    // A live texture retains its Arc. Release the cache's ownership outside the lock.
++    drop(cache);
++    drop(retired);
++    made
++}
+ 
+ fn shape(key: &[u32; 14], first: u32, handle: bool) -> Option<Arc<Shape>> {
+-    if let Some(s) = SHAPES.lock().unwrap_or_else(|e| e.into_inner()).get(&(*key, first, handle)) {
++    let id = (*key, first, handle);
++    if let Some(s) = SHAPES.lock().unwrap_or_else(|e| e.into_inner()).entries.get(&id) {
+         return s.clone();
+     }
+-    let made = make_shape(key, first, handle).map(Arc::new);
+-    SHAPES.lock().unwrap_or_else(|e| e.into_inner()).insert((*key, first, handle), made.clone());
+-    made
++    cache_shape(&SHAPES, id, make_shape(key, first, handle).map(Arc::new))
+ }
+ 
+ /// The shape of a texture of description `key` whose view shows the levels
+@@ -7084,6 +7117,26 @@ pub mod mips {
+ mod registry_tests {
+     use super::*;
+ 
++    #[test]
++    fn shape_churn_bounds_negative_entries_and_releases_only_cache_ownership() {
++        let cache = Mutex::new(ShapeCache::default());
++        // Use the description already exercised by this VODKA test module.
++        let key = [3, 0, 0, 0, 64, 0, 64, 0x10001, 28, 1, 0, 1, 0, 0];
++        let id = (key, 0, true);
++        let live = cache_shape(&cache, id, make_shape(&key, 0, true).map(Arc::new)).unwrap();
++        assert!(Arc::ptr_eq(&live, &cache_shape(&cache, id, None).unwrap()));
++        for first in 1..=MAX_SHAPES as u32 {
++            assert!(cache_shape(&cache, (key, first, true), None).is_none());
++        }
++        let cache = cache.lock().unwrap();
++        assert_eq!(cache.entries.len(), MAX_SHAPES);
++        assert_eq!(cache.order.len(), MAX_SHAPES);
++        assert!(!cache.entries.contains_key(&id));
++        assert_eq!(Arc::strong_count(&live), 1);
++        assert_eq!(live.base, 0);
++    }
++
++
+     #[test]
+     fn reader_flags_default_on_with_independent_opt_outs() {
+         crate::perf_flags::check_default_on(
