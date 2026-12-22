@@ -19,3 +19,16 @@
 .low-specs-home h1 {font-size: clamp(26px,4vw,38px); margin: 0 0 12px; text-wrap: balance;}
 .low-specs-home p {line-height:1.6;max-width:70ch;}
 .ui-hardware {margin-block:18px;}
+
+.low-specs-notes { margin-top: 24px; }
+.low-specs-notes details { border-top: 1px solid var(--border); padding-block: 10px; }
+.low-specs-notes h3 { font-size: 17px; margin: 24px 0 10px; text-wrap: balance; }
+.comparison-scroll { overflow-x: auto; overscroll-behavior: contain; margin-block: 20px; }
+.comparison-scroll table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 13px; line-height: 1.6; }
+.comparison-scroll caption { text-align: start; font-weight: 650; margin-bottom: 10px; }
+.comparison-scroll th,.comparison-scroll td { text-align: start; vertical-align: top; padding: 12px; border-bottom: 1px solid var(--border); }
+.comparison-scroll thead { background: var(--surface); }
+.expected-metrics { max-width: 72ch; }
+.expected-metrics div { padding-block: 12px; border-bottom: 1px solid var(--border); }
+.expected-metrics dt { font-weight: 650; }
+.expected-metrics dd { margin: 6px 0 0; line-height: 1.6; }

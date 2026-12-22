@@ -4,8 +4,10 @@ Nombre visible: VODKA LOW SPECS 0.9. Subtítulo: 6 GB – 4 GB VRAM SPECS. Se co
 
 Inicio accesible después de configurar: novedades, acceso a ajustes y revisión del equipo, ficha de hardware objetivo y galería manual de 17 vistas. Sin animación automática ni temporizadores nuevos. Imágenes WebP locales, sin peticiones remotas. Todas están marcadas como demostración y muestran fixtures, no una partida real.
 
-Verificación: 401 tests frontend, TypeScript/Vite, prueba headless de las 17 imágenes, carga diferida/liberación, ampliación, Escape, retorno de foco y ausencia de overflow a 820/1040/1440 px. No se abrió el lanzador nativo ni el juego. No se midió RAM real o FPS. La matriz HARDWARE.md enlaza especificaciones de fabricantes y separa candidatos de hardware validado.
+Verificación: 402 tests frontend, TypeScript/Vite, prueba headless de las 17 imágenes, carga diferida/liberación, ampliación, Escape, retorno de foco y ausencia de overflow a 820/1040/1440 px. No se abrió el lanzador nativo ni el juego. No se midió RAM real o FPS. La matriz HARDWARE.md enlaza especificaciones de fabricantes y separa candidatos de hardware validado.
 
 Reproducción en launcher/capture/README.md. Los binarios de releases anteriores conservan su marca anterior; un cambio en fuentes no modifica esos ejecutables publicados.
 
 El instalador 0.9 usa LOW-SPECS-0.9 aparte; detecta configuración de MSI-V5 cuando existe, o MSI-4.1 como fallback. No reemplaza un payload anterior con hashes distintos.
+
+El inicio documenta ocho diferencias frente a 0.9.0 normal y separa cambios implementados de beneficios de rendimiento todavía no medidos. No publica estimaciones de FPS sin una comparación A/B real.

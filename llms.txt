@@ -33,3 +33,5 @@ This optional Markdown index is factual documentation, not an indexing guarantee
 Product: VODKA LOW SPECS 0.9. Optimized memory policies target 4 GB / 6 GB dedicated laptop VRAM, 16 GB RAM and above. Candidate RTX 3050 Laptop 4/6 GB, RTX 3050 Ti Laptop 4 GB, RTX 3060 Laptop 6 GB, RTX 4050 Laptop 6 GB; not gameplay-certified. More RAM does not increase dedicated VRAM.
 
 [Hardware matrix with manufacturer sources and limitations](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/main/docs/HARDWARE.md)
+
+[Implementation changes vs stock VODKA 0.9.0 and unmeasured FPS impact](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/main/docs/DIFERENCIAS-0.9.md)

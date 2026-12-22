@@ -58,3 +58,5 @@ Cada corrección se conserva como commit independiente y reversible. No se modif
 ## Hardware objetivo: 4 GB / 6 GB VRAM, 16 GB RAM o más
 
 [GPU portátiles, equipos, CPU y RAM: candidatos y límites](docs/HARDWARE.md). RTX 3050/3050 Ti/3060/4050 Laptop; ejemplos documentados y estado experimental, sin garantías de FPS.
+
+[Qué cambia frente a VODKA 0.9.0 normal y qué rendimiento falta medir](docs/DIFERENCIAS-0.9.md).

@@ -1,16 +1,17 @@
+import { renderLowSpecsNotes } from './low-specs-notes'
 import { tourViews } from './ui-tour-data'
 import './ui-tour.css'
 
 export function renderUiTour(): string {
   return `<section class="ui-tour" lang="es" aria-labelledby="ui-tour-news"><h2 id="ui-tour-news">Novedades de VODKA LOW SPECS 0.9</h2>
-  <p>6 GB – 4 GB VRAM SPECS. Tu configuración, a mano. F10 en español, perfiles personalizados y una gestión de memoria adaptativa.</p>
-  <ul><li>Conserva tu caché compatible y tus perfiles anteriores.</li><li>Correcciones de DirectStorage, vistas de texturas y límites CBV.</li><li>Perfil de 30 FPS sin generación de frames. El rendimiento en juego sigue pendiente de validar.</li></ul>
-  <details class="ui-hardware"><summary>Specs objetivo · GPU portátil de 4 GB / 6 GB y RAM desde 16 GB</summary><p>Optimización de memoria para VRAM limitada. Candidatas sin certificación de partida: RTX 3050 Laptop 4/6 GB, RTX 3050 Ti Laptop 4 GB, RTX 3060 Laptop 6 GB y RTX 4050 Laptop 6 GB. 16 GB de RAM es la referencia; 24/32/48/64 GB no aumentan la VRAM dedicada.</p><p>Intel Core i5-13420H o Ryzen 5 7535HS como referencias de trabajo; otros procesadores x86-64-v3 con AVX2 requieren pruebas. El TGP, la refrigeración, el driver y el modelo exacto importan. No se garantizan 30 FPS.</p></details><details class="ui-tour-browser"><summary>Explorar las 17 vistas del lanzador</summary>
+  <p>6 GB – 4 GB VRAM SPECS. Una edición comunitaria de VODKA 0.9.0 con políticas de memoria para portátiles de recursos limitados. Conserva la base gráfica y añade correcciones de streaming, perfiles y F10 en español.</p>
+  <p>Explora las pantallas y consulta debajo la comparación técnica, el objetivo de rendimiento y el hardware candidato.</p>
+  <details class="ui-tour-browser"><summary>Explorar las 17 vistas del lanzador</summary>
   <p class="ui-tour-note">Capturas de demostración generadas desde la interfaz web con datos de prueba. No representan una partida ni mediciones reales.</p>
   <label>Vista <select data-tour-select>${tourViews.map((v,i)=>`<option value="${i}">${v.label}</option>`).join('')}</select></label>
   <figure><img data-tour-image width="1040" height="700" decoding="async" alt="" hidden><figcaption data-tour-caption aria-live="polite"></figcaption></figure>
   <div class="ui-tour-controls"><button type="button" class="btn sm" data-tour-prev>Anterior</button><button type="button" class="btn sm" data-tour-enlarge>Ampliar captura</button><button type="button" class="btn sm" data-tour-next>Siguiente</button></div>
-  </details></section>`
+  </details>${renderLowSpecsNotes()}</section>`
 }
 
 export function bindUiTour(root: HTMLElement): void {
