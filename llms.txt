@@ -41,3 +41,5 @@ Product: VODKA LOW SPECS 0.9. Optimized memory policies target 4 GB / 6 GB dedic
 Custom VODKA 0.9.0-rc.4 with Frame Generation ON, not the current LOW SPECS build. Selected gameplay samples: 37 displayed / 19 real FPS at 29.004 s; 36 / 18 at 30 s. Internal 736x416 to 1280x720, DLSS 2x. These are selected peaks, not averages or A/B gains; exclude the 59 FPS pause-menu reading.
 
 [Video provenance, counter-only crops and limitations](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/main/docs/PRUEBA-VIDEO.md)
+
+Owner-confirmed historical RC4 FG-ON gameplay hardware: MSI Thin 15 B13UC, Intel Core i5-13420H, NVIDIA RTX 3050 Laptop 4 GB, 16 GB RAM. This is separate from the local Ryzen 5 7535HS build/test machine and does not validate the current build.
