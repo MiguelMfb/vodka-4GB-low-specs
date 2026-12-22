@@ -84,7 +84,7 @@ static BUILD_ID: &str = concat!("VODKA-BUILD-ID:", env!("VODKA_BUILD_ID"), ";");
 #[command(
     name = "vodka",
     version,
-    about = "VODKA MSI V5 / VODKA LOW SPECS - Windows runtime"
+    about = "VODKA LOW SPECS 0.9 - Windows runtime"
 )]
 struct Cli {
     #[command(subcommand)]

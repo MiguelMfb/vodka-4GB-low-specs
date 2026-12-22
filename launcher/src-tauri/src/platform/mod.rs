@@ -29,14 +29,14 @@ pub(crate) fn authorize_update() -> Reply<()> {
     if UPDATES {
         Ok(())
     } else {
-        Err("VODKA MSI V5: usa el archivo de actualización manual de MiguelMfb/vodka-4GB-low-specs".into())
+        Err("VODKA LOW SPECS 0.9: usa el archivo de actualización manual de MiguelMfb/vodka-4GB-low-specs".into())
     }
 }
 
 #[test]
 fn msi_build_refuses_upstream_engine_replacement() {
     assert!(!UPDATES);
-    assert!(authorize_update().unwrap_err().contains("VODKA MSI V5"));
+    assert!(authorize_update().unwrap_err().contains("VODKA LOW SPECS 0.9"));
 }
 pub(crate) fn runtime_allowed(id: &str) -> bool {
     cfg!(windows) || id != "agility"
