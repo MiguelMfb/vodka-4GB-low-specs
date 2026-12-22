@@ -1,7 +1,6 @@
 # Descargas de VODKA LOW SPECS
 
 [![Descargas del EXE LOW SPECS 0.9](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v0.9-low-specs-ui.1/VODKA-LOW-SPECS-0.9.exe?label=Descargas%20EXE%200.9&color=f58220&displayAssetName=false&cacheSeconds=300)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9-low-specs-ui.1)
-[![Descargas totales de archivos](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargas%20de%20archivos&color=green)](DESCARGAS.md)
 
 Los indicadores consultan las estadísticas públicas de assets de GitHub Releases mediante Shields.io. Se actualizan automáticamente con caché; no son contadores instantáneos.
 
