@@ -4171,7 +4171,12 @@ impl Batch {
                     {
                         let inner = held(&rec.inner);
                         if !settled_unlocked(rec, &inner, placer) {
+                            let start = (threshold != 0).then(std::time::Instant::now);
                             rec.wait_for_change(inner, true, std::time::Duration::from_millis(2));
+                            if let Some(start) = start {
+                                sleep_us += start.elapsed().as_micros() as u64;
+                                waits += 1;
+                            }
                         }
                     }
                     continue;

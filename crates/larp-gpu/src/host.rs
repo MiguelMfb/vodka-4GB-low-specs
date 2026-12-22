@@ -3529,6 +3529,8 @@ pub(crate) fn note_hitch_us(slot: usize, us: u64) {
     }
 }
 
+mod msi;
+
 fn hitch_threshold_us() -> u64 {
     static THRESH: OnceLock<u64> = OnceLock::new();
     *THRESH.get_or_init(|| {
@@ -21855,7 +21857,9 @@ struct Meter {
     /// presents since the last logged line, in microseconds
     /// ([`Meter::intervals_line`]).
     presented: Option<std::time::Instant>,
+    msi: msi::Sampler,
     intervals: Vec<u32>,
+    interval_steps: Vec<u32>,
     adaptive_wait_us: u64,
     prep_copies: HitchCopies,
     back_copies: HitchCopies,
@@ -21884,7 +21888,9 @@ impl Meter {
             card_barriers: inline_card_barriers(),
             logged: now,
             presented: None,
+            msi: msi::Sampler::default(),
             intervals: Vec::new(),
+            interval_steps: Vec::new(),
             adaptive_wait_us: 0,
             prep_copies: HitchCopies::default(),
             back_copies: HitchCopies::default(),
@@ -21903,7 +21909,9 @@ impl Meter {
         let mut times = std::mem::take(&mut self.intervals);
         let adaptive_wait_us = std::mem::take(&mut self.adaptive_wait_us);
         if times.len() >= 2 {
-            let mut steps: Vec<u32> = times.windows(2).map(|w| w[0].abs_diff(w[1])).collect();
+            let steps = &mut self.interval_steps;
+            steps.clear();
+            steps.extend(times.windows(2).map(|w| w[0].abs_diff(w[1])));
             times.sort_unstable();
             steps.sort_unstable();
             let at = |sorted: &[u32], share: f64| {
@@ -21920,9 +21928,9 @@ impl Meter {
                 at(&times, 0.95),
                 at(&times, 0.99),
                 at(&times, 1.0),
-                at(&steps, 0.5),
-                at(&steps, 0.95),
-                at(&steps, 1.0),
+                at(steps, 0.5),
+                at(steps, 0.95),
+                at(steps, 1.0),
                 times.iter().map(|&us| u64::from(us)).sum::<u64>(),
             );
         }
@@ -21957,14 +21965,23 @@ impl Meter {
         if let Some(before) = self.presented.replace(now) {
             let dt_us = (now - before).as_micros().min(u128::from(u32::MAX)) as u32;
             self.intervals.push(dt_us);
+            self.msi.record(dt_us, &h_us, copies[1], frame_draws, frame_card_copies, frame_card_barriers);
             self.adaptive_wait_us += h_us[HITCH_ADAPTIVE_WAIT];
             crate::reflex::frame_load(crate::reflex::Load {
                 gpu_wait_us: h_us[HITCH_GPU_WAIT],
                 present_us: h_us[HITCH_PRESENT],
                 paced_us,
             });
-            if thresh > 0 && u64::from(dt_us) >= thresh && !crate::pipeline::startup_active() {
-                let (recovers, wait_us) = FRAME_BATCH_STATS.get().map_or((0, 0), |take| take());
+            let hitch = thresh > 0 && u64::from(dt_us) >= thresh && !crate::pipeline::startup_active();
+            let (recovers, wait_us) = if hitch {
+                FRAME_BATCH_STATS.get().map_or((0, 0), |take| take())
+            } else {
+                (0, 0)
+            };
+            if hitch
+                && (recovers != 0 || wait_us != 0 || detail.is_some()
+                    || cfg!(feature = "diagnostics") || self.msi.should_log(dt_us))
+            {
                 // Samples overlap across workers and nested waits. They
                 // cannot be summed or subtracted from wall-clock time.
                 tracing::warn!(

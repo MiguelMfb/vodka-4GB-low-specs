@@ -41,6 +41,29 @@ use super::{Shader, headroom};
 use super::host::{GraphicsState, HostPipeline};
 
 mod prebind;
+#[path = "msi_priority.rs"]
+mod msi_priority;
+
+fn preload_score(key: &str) -> u64 {
+    static HINTS: OnceLock<msi_priority::Priorities> = OnceLock::new();
+    let Some(dir) = super::blobs::dir() else { return 0 };
+    HINTS.get_or_init(|| {
+        let hints = if std::env::var("MSI_PIPELINE_PRIORITY").as_deref() == Ok("0") {
+            msi_priority::Priorities::default()
+        } else {
+            msi_priority::Priorities::load(Some(dir.as_path()))
+        };
+        let seed = hints.len();
+        let adaptive = seed > 0 && std::env::var("MSI_V4_LEARN").as_deref() == Ok("1");
+        let hints = match std::env::current_exe() {
+            Ok(exe) if adaptive => hints.with_history(&exe.with_file_name("logs").join("launcher.log")),
+            _ => hints,
+        };
+        let single_read = std::env::var("MSI_V41_VIEWS").as_deref() == Ok("1");
+        tracing::info!(seed, adaptive, single_read, entries = hints.len(), "MSI V4.1: prioridad de pipelines cargada");
+        hints
+    }).score(key)
+}
 
 /// Startup preload priority tiers for graphics pipelines kept resident in RAM.
 const TIER_NONE: u8 = 0;
@@ -399,6 +422,8 @@ pub(crate) struct Pending {
     owner: AtomicU64,
     /// Startup preload tier ([`TIER_NONE`]..=[`TIER_PREDICTED`]).
     preload_tier: AtomicU8,
+    // Optional, bounded startup hint. Never changes admission or pipeline identity.
+    preload_score: u64,
     made: OnceLock<Option<HostPipeline>>,
     // Published only after ready has accounted for first use. A preloaded
     // pipeline can be peeked before its first draw without consuming it.
@@ -461,6 +486,7 @@ impl Pending {
             queue_state: AtomicU8::new(NOT_QUEUED),
             owner: AtomicU64::new(0),
             preload_tier: AtomicU8::new(tier),
+            preload_score: preload_score(&key),
             made: OnceLock::new(),
             drawn: Default::default(),
             key,
@@ -479,15 +505,17 @@ impl Pending {
     /// (`super::quad_pipeline`): the same shaders and graphics state, and a key
     /// of its own.
     pub(crate) fn quad_of(base: &Arc<Pending>) -> Pending {
+        let key = quad_key(&base.key);
         Pending {
             shaders: base.shaders.clone(),
             graphics: None,
             queue_state: AtomicU8::new(NOT_QUEUED),
             owner: AtomicU64::new(0),
             preload_tier: AtomicU8::new(TIER_NONE),
+            preload_score: preload_score(&key),
             made: OnceLock::new(),
             drawn: Default::default(),
-            key: quad_key(&base.key),
+            key,
             asked: AtomicU64::new(u64::MAX),
             warmed: AtomicBool::new(false),
             slow: AtomicBool::new(false),
@@ -3037,7 +3065,10 @@ impl Queue {
             self.compute_queued.push_back(p.clone());
         } else {
             match p.preload_tier() {
-                TIER_DRAWN => self.preload_drawn.push_back(p.clone()),
+                TIER_DRAWN => {
+                    let at = msi_priority::insertion_index(&self.preload_drawn, p.preload_score, |other| other.preload_score);
+                    self.preload_drawn.insert(at, p.clone());
+                }
                 TIER_NO_DEPTH_SHADOW => self.preload_shadows.push_back(p.clone()),
                 TIER_NO_DEPTH_OTHER | TIER_PREDICTED => self.preload_other.push_back(p.clone()),
                 _ => self.queued.push_back(p.clone()),
@@ -4472,6 +4503,43 @@ mod tests {
         assert_eq!(worker_limits(32, Some(128), None, None), (24, 24));
         assert_eq!(worker_limits(32, Some(16), None, Some(8)), (4, 4));
         assert_eq!(worker_limits(32, Some(128), Some(12), Some(8)), (12, 12));
+    }
+
+    #[test]
+    fn msi_cost_hints_preserve_requested_priority_and_all_jobs() {
+        let make = |score| {
+            let mut p = Pending::new(Vec::new(), None);
+            p.preload_tier.store(TIER_DRAWN, Ordering::Relaxed);
+            p.preload_score = score;
+            Arc::new(p)
+        };
+        let ordinary = make(0);
+        let costly = make(90);
+        let requested = make(40);
+        let mut queue = Queue::new();
+        queue.push(&ordinary, QUEUED);
+        queue.push(&requested, QUEUED);
+        queue.push(&costly, QUEUED);
+        queue.push(&requested, REQUESTED);
+        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &requested));
+        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &costly));
+        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &ordinary));
+        assert!(queue.pop(0).is_none());
+    }
+
+    #[test]
+    fn msi_cost_hints_do_not_overtake_compute() {
+        let mut drawn = Pending::new(Vec::new(), None);
+        drawn.preload_tier.store(TIER_DRAWN, Ordering::Relaxed);
+        drawn.preload_score = u64::MAX;
+        let drawn = Arc::new(drawn);
+        let compute = Arc::new(Pending::new(vec![test_shader("compute", "abcd")], None));
+        let mut queue = Queue::new();
+        queue.push(&drawn, QUEUED);
+        queue.push(&compute, QUEUED);
+        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &compute));
+        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &drawn));
+        assert!(queue.pop(0).is_none());
     }
 
     const GIB: u64 = 1 << 30;

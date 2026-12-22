@@ -209,6 +209,56 @@ fn configured_warm_cap() -> Option<u64> {
     })
 }
 
+// MSI V2: RC4 already uses Windows commit headroom, including the page file.
+// On 16 GiB systems do not mistake a large commit limit for resident RAM.
+// Taper only unused pages above the existing 2 GiB physical low-water mark.
+// Never request more than the stock policy. Quantize to avoid tiny trims.
+fn msi_warm_cap(stock: u64, installed: Option<u64>, room: Option<(u64,u64)>, previous: u64) -> u64 {
+    let (Some(ram), Some((commit, physical))) = (installed, room) else { return stock };
+    if ram == 0 || ram > KEEP_INSTALLED { return stock; }
+    const STEP: u64 = 32 << 20;
+    let resident = physical.saturating_sub(2 << 30) / 4;
+    let virtual_spare = commit.saturating_sub(HEADROOM_CRITICAL) / 8;
+    let target = stock.min(resident).min(virtual_spare) / STEP * STEP;
+    target.min(previous.saturating_add(STEP))
+}
+
+fn msi_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("MSI_MEMORY").as_deref() != Ok("0"))
+}
+
+pub(crate) fn msi_pool_limit_mb() -> u64 {
+    if crate::heaps::low_ram() { return 0; }
+    LAST_WARM_CAP.load(Relaxed).min(configured_warm_cap().unwrap_or(u64::MAX)) >> 20
+}
+
+#[test]
+fn msi_physical_and_commit_guards() {
+    let gb = 1u64 << 30;
+    let mb = 1u64 << 20;
+    let cap = |c, p, old| {
+        let room = Some((c,p));
+        let installed = Some(16 * gb);
+        msi_warm_cap(warm_cap_for(true,installed,room),installed,room,old)
+    };
+    assert_eq!(cap(28*gb, 2*gb, 512*mb), 0);
+    assert_eq!(cap(28*gb, 3*gb, 512*mb), 256*mb);
+    assert_eq!(cap(28*gb, 4*gb, 512*mb), 512*mb);
+    assert_eq!(cap(28*gb, 5*gb, 0), 32*mb);
+    assert_eq!(cap(3*gb, 8*gb, 512*mb), 0);
+    assert_eq!(cap(4*gb, 8*gb, 512*mb), 128*mb);
+    assert_eq!(msi_warm_cap(512*mb,None,None,0),512*mb);
+    assert_eq!(msi_warm_cap(gb,Some(32*gb),Some((gb,gb)),0),gb);
+    for i in 0..=64 {
+        for j in 0..=64 {
+            let room = Some((i * gb / 4,j * gb / 4));
+            let stock = warm_cap_for(true,Some(16*gb),room);
+            assert!(msi_warm_cap(stock,Some(16*gb),room,gb) <= stock);
+        }
+    }
+}
+
 /// Sample before acquiring either pager lock. Contenders reuse the last
 /// sample instead of waiting on a system query.
 fn cached_warm_cap() -> u64 {
@@ -220,13 +270,19 @@ fn cached_warm_cap() -> u64 {
         }
     }
     if crate::heaps::low_ram() {
+        if msi_enabled() { LAST_WARM_CAP.store(0, Relaxed); }
         return 0;
     }
     let limit = configured_warm_cap().unwrap_or(u64::MAX);
     if let Ok(mut checked) = WARM_CAP_CACHE.try_lock() {
         let now = std::time::Instant::now();
         if checked.is_none_or(|last| now.saturating_duration_since(last) >= HEADROOM_REFRESH) {
-            let cap = warm_cap_for(keep_commit(), installed_memory(), crate::pipeline::avail_memory_headroom());
+            let installed = installed_memory();
+            let room = crate::pipeline::avail_memory_headroom();
+            let stock = warm_cap_for(keep_commit(), installed, room);
+            let cap = if msi_enabled() {
+                msi_warm_cap(stock, installed, room, LAST_WARM_CAP.load(Relaxed))
+            } else { stock };
             LAST_WARM_CAP.store(cap, Relaxed);
             *checked = Some(now);
         }

@@ -445,8 +445,16 @@ fn trim_upload(empty: usize, since: Option<u64>, now: u64, limit: usize, newest:
 /// Freeing a heap can enter the driver, so release after unlocking the table.
 pub(crate) fn second() {
     let headroom = crate::pipeline::avail_memory_headroom();
-    let ram = ram_pressure(low_ram(), headroom);
+    let previous = low_ram();
+    let ram = ram_pressure(previous, headroom);
     LOW_RAM.store(ram, Ordering::Relaxed);
+    static MSI_TICK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    if (previous != ram || MSI_TICK.fetch_add(1, Ordering::Relaxed).is_multiple_of(30))
+        && let Some((commit,physical)) = headroom
+    {
+        tracing::info!(commit_free_mib = commit >> 20, ram_free_mib = physical >> 20,
+            pool_limit_mib = crate::pager::msi_pool_limit_mb(), low_ram = ram, "MSI V2: memoria");
+    }
     if let Some(report) = ON_RAM_PRESSURE.get() {
         report(ram);
     }

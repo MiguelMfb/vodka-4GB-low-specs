@@ -215,6 +215,11 @@ pub(crate) fn sample_id() -> u64 {
     SAMPLE.load(Relaxed)
 }
 
+// Diagnostics must never wait on a DXGI budget refresh in the present path.
+pub(crate) fn msi_cached_figures() -> Option<Figures> {
+    LOOK.try_lock().ok().and_then(|state| state.figures)
+}
+
 static LOOK: Mutex<Look> = Mutex::new(Look {
     frame: 0, at: None, figures: None, heaps: 0, slabs: 0, placed: 0, over_since: None, margin_since: None,
 });

@@ -931,7 +931,7 @@ fn losing_focus_disarms_the_keyboard_reset_and_refreshes_its_prompt() {
     assert_eq!(prompt(&s), Control::Button("Press again to reset".into()));
     input::suspend_at(&mut s, Instant::now());
     assert!(s.menu.open && !s.menu.armed);
-    assert_eq!(prompt(&s), Control::Button("Reset".into()));
+    assert_eq!(prompt(&s), Control::Button("Restaurar".into()));
 }
 
 #[test]
@@ -1232,5 +1232,32 @@ fn a_pinned_generator_still_warns_when_it_is_not_loaded() {
         assert_eq!(row.control, Control::Fixed(label.into()));
         assert_eq!(row.tag.as_ref().unwrap().text, "Not installed");
         assert!(v.info.notice.as_ref().unwrap().contains("not installed"));
+    }
+}
+
+#[test]
+fn msi_preview_f10() {
+    if !isolated(&[]) { return; }
+    let mut s = menu_with_options();
+    if let Some(path) = std::env::var_os("MSI_PREVIEW_INI") {
+        let ini = std::fs::read_to_string(path).unwrap();
+        s.file = file::File::parse(&ini);
+        s.opts = crate::settings::options(&s.path, &s.file);
+        for opt in &mut s.opts { opt.env = None; }
+    }
+    for page in 0..5 {
+        s.menu.page = page;
+        let mut v = view::build(&mut s);
+        es_msi::localize(&mut v);
+        assert_eq!(v.tabs, ["Gráficos", "Pantalla", "Controles", "Teclas", "Avanzado"]);
+        let image = v.draw(&larp_overlay::Theme::parse("ember"),1.0);
+        assert!(image.width > 0 && image.height > 0);
+        if let Some(folder) = std::env::var_os("MSI_PREVIEW_DIR") {
+            let folder = std::path::PathBuf::from(folder);
+            std::fs::write(folder.join(format!("f10-{page}.txt")),format!("{v:#?}")).unwrap();
+            let mut data = format!("P6\n{} {}\n255\n",image.width,image.height).into_bytes();
+            for rgb in image.pixels.iter() { data.extend_from_slice(rgb); }
+            std::fs::write(folder.join(format!("f10-{page}.ppm")),data).unwrap();
+        }
     }
 }

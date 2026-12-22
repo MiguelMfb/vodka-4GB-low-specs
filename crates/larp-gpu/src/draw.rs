@@ -7020,6 +7020,38 @@ fn set(roots: &mut Vec<Root>, slot: u32, root: Root) {
 
 // A missing record compacts target_views. A later, shorter binding can
 // match all surviving views but must still publish the complete set to RR.
+// MSI 4.1: combine LMB's single-read binding with RC4's unchanged-view shortcut.
+// A missing view compacts the output, so the next binding must revalidate its length.
+#[inline]
+fn refresh_target_views<T: PartialEq>(
+    allow_same: bool,
+    previous_handles: usize,
+    views: &mut Vec<T>,
+    handles: &[u64],
+    mut resolve: impl FnMut(u64) -> Option<T>,
+    mut missing: impl FnMut(u64),
+) -> bool {
+    let mut same = allow_same && previous_handles == views.len() && handles.len() == views.len();
+    if !same {
+        views.clear();
+    }
+    for (i, &handle) in handles.iter().enumerate() {
+        let record = resolve(handle);
+        if same {
+            if record.as_ref() == Some(&views[i]) {
+                continue;
+            }
+            views.truncate(i);
+            same = false;
+        }
+        match record {
+            Some(view) => views.push(view),
+            None => missing(handle),
+        }
+    }
+    same
+}
+
 fn same_target_views<T: PartialEq>(
     previous_handles: usize,
     views: &[T],
@@ -7993,11 +8025,21 @@ impl State {
             return;
         }
         let next_depth = crate::descriptor::dsv_record(depth);
-        let same = self.targets_set
+        let reusable = self.targets_set
             && next_depth == self.depth_view
             && self.targets.len() == self.target_views.len()
-            && (self.depth_view.is_none() || self.depth != 0)
-            && same_target_views(self.target_handles.len(), &self.target_views, handles, crate::descriptor::rtv_record);
+            && (self.depth_view.is_none() || self.depth != 0);
+        static SINGLE_READ: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        let single = *SINGLE_READ.get_or_init(|| std::env::var("MSI_V41_VIEWS").as_deref() == Ok("1"));
+        let missing = |h: u64| {
+            once!(handle = format_args!("{h:#x}"), "render target: no recorded view");
+        };
+        let same = if single {
+            refresh_target_views(reusable, self.target_handles.len(), &mut self.target_views, handles,
+                crate::descriptor::rtv_record, missing)
+        } else {
+            reusable && same_target_views(self.target_handles.len(), &self.target_views, handles, crate::descriptor::rtv_record)
+        };
         self.target_handles.clear();
         self.target_handles.extend_from_slice(handles);
         self.depth_handle = depth;
@@ -8005,14 +8047,13 @@ impl State {
         if same {
             return;
         }
-        self.target_views.clear();
-        for &h in handles {
-            match crate::descriptor::rtv_record(h) {
-                Some(record) => self.target_views.push(record),
-                None => once!(
-                    handle = format_args!("{h:#x}"),
-                    "render target: no recorded view"
-                ),
+        if !single {
+            self.target_views.clear();
+            for &h in handles {
+                match crate::descriptor::rtv_record(h) {
+                    Some(record) => self.target_views.push(record),
+                    None => missing(h),
+                }
             }
         }
         self.depth_view = next_depth;
@@ -19399,6 +19440,42 @@ mod tests {
         assert_eq!(offset_of!(GraphicsBindMarker, compute_pso), 75);
         assert_eq!(offset_of!(GraphicsBindMarker, has_pso_unk), 76);
         assert_eq!(offset_of!(GraphicsBindMarker, has_root_unk), 77);
+    }
+
+    #[test]
+    fn msi_target_refresh_matches_rebind_and_reads_each_slot_once() {
+        for n in 0..=8 {
+            for allow in [false, true] {
+                for prev in [n, n+1] {
+                    for change in 0..=n {
+                        for replace in [0, 42, 2] {
+                            let mut handles: Vec<u64> = (1..=n as u64).collect();
+                            let mut views = handles.clone();
+                            if change < n { handles[change] = replace; }
+                            let resolve = |h| (h != 0).then_some(h);
+                            let expected = allow && same_target_views(prev, &views, &handles, resolve);
+                            let mut reads = 0;
+                            let mut missing = Vec::new();
+                            let same = refresh_target_views(allow, prev, &mut views, &handles,
+                                |h| { reads += 1; resolve(h) }, |h| missing.push(h));
+                            assert_eq!(same, expected);
+                            assert_eq!(reads, n);
+                            assert_eq!(views, handles.iter().copied().filter_map(resolve).collect::<Vec<_>>());
+                            assert_eq!(missing.len(), handles.iter().filter(|&&h| h == 0).count());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn msi_target_refresh_handles_multiple_holes_and_changed_lengths() {
+        let mut views = vec![1, 2, 3, 4];
+        for (prev, next) in [(4, &[1, 0, 0, 4][..]), (4, &[1, 4]), (2, &[1, 4, 5]), (3, &[])] {
+            assert!(!refresh_target_views(true, prev, &mut views, next, |h| (h != 0).then_some(h), |_| {}));
+            assert_eq!(views, next.iter().copied().filter(|h| *h != 0).collect::<Vec<_>>());
+        }
     }
 
     #[test]

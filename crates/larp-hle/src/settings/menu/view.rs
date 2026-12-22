@@ -21,7 +21,8 @@ pub(super) fn refresh(s: &mut State, now: Instant, mut dirty: bool) {
         return;
     }
     s.menu.limiter_seen = generation;
-    let view = build(s);
+    let mut view = build(s);
+    es_msi::localize(&mut view);
     if s.menu.shown.as_ref() != Some(&view) {
         overlay::show_settings(view.clone());
         s.menu.shown = Some(view);

@@ -1,6 +1,7 @@
 //! F10 owns input until the closing press has been handed back to GameInput.
 //! Keyboard, pad and pointer all operate on the same selected catalog item.
 
+mod es_msi;
 mod catalog;
 mod change;
 mod controls;

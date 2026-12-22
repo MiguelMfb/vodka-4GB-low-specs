@@ -49,7 +49,7 @@ fn header(c: &mut Canvas, t: &Theme, view: &SettingsView) {
     let style = TextStyle::new(Face::SemiBold, 15.0);
     let y = CLOSE.center().y;
     let x = CLOSE.x + 10.0;
-    let width = text(c, x, y, "Close", style, if hover { t.fg } else { t.muted });
+    let width = text(c, x, y, "Cerrar", style, if hover { t.fg } else { t.muted });
     widgets::key_cap(c, t, Point::new(x + width + 8.0, y), "Esc");
 }
 
@@ -185,8 +185,8 @@ fn card(c: &mut Canvas, t: &Theme, rect: Rect) {
 
 fn vram_suffix(target: Option<u64>, budget: u64) -> String {
     let (limit, label) = match target {
-        Some(n) if n > 0 => (n, "target"),
-        _ if budget > 0 => (budget, "budget"),
+        Some(n) if n > 0 => (n, "meta"),
+        _ if budget > 0 => (budget, "lim."),
         _ => return " GiB".into(),
     };
     format!(" / {:.1} GiB {label}", limit as f64 / 1_073_741_824.0)
@@ -195,14 +195,14 @@ fn vram_suffix(target: Option<u64>, budget: u64) -> String {
 #[test]
 fn vram_label_distinguishes_target_from_budget_and_fits_the_card() {
     let gib = 1u64 << 30;
-    assert_eq!(vram_suffix(Some(12 * gib), 16 * gib), " / 12.0 GiB target");
-    assert_eq!(vram_suffix(None, 16 * gib), " / 16.0 GiB budget");
-    assert_eq!(vram_suffix(Some(0), 16 * gib), " / 16.0 GiB budget");
+    assert_eq!(vram_suffix(Some(12 * gib), 16 * gib), " / 12.0 GiB meta");
+    assert_eq!(vram_suffix(None, 16 * gib), " / 16.0 GiB lim.");
+    assert_eq!(vram_suffix(Some(0), 16 * gib), " / 16.0 GiB lim.");
     assert_eq!(vram_suffix(Some(0), 0), " GiB");
     let bold = TextStyle::new(Face::Bold, BODY.size);
     for target in [None, Some(128 * gib)] {
         let suffix = vram_suffix(target, 128 * gib);
-        let width = measure("VRAM used", bold) + measure("128.0", bold) + measure(&suffix, BODY);
+        let width = measure("VRAM en uso", bold) + measure("128.0", bold) + measure(&suffix, BODY);
         assert!(width + 8.0 <= BAR.width, "VRAM row needs {width} pixels");
     }
 }
@@ -211,7 +211,7 @@ fn vram(c: &mut Canvas, t: &Theme, memory: &Vram) {
     card(c, t, VRAM);
     let y = VRAM.y + 24.0;
     let bold = TextStyle::new(Face::Bold, BODY.size);
-    text(c, BAR.x, y, "VRAM used", bold, t.fg);
+    text(c, BAR.x, y, "VRAM en uso", bold, t.fg);
     let gb = |bytes: u64| bytes as f64 / 1_073_741_824.0;
     let suffix = vram_suffix(memory.target, memory.budget);
     let x = BAR.right() - measure(&suffix, BODY);
