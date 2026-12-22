@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.0.0-rc.3 - VODKA LOW SPECS 0.9 RC3
+
+Cambios del motor: reutilización de scratch de footprints entre slices de texturas y salida temprana de mejor ajuste exacto en buffers reciclados DirectStorage. Preservan orden, datos, presupuestos y calidad; reducen asignaciones/recorridos de CPU en esas operaciones. Mediciones sintéticas y límites en docs/RC3_RUNTIME_CHANGES.md; no se atribuyen FPS de juego sin medir. Actualizador opcional propio, instalación paralela y conservación de configuración/caché. No cambia HLSL, traductor ni formatos de caché.
+
 ## RC2 · Auditoría y herramientas optativas
 
 Diagnóstico CPU/RAM/DXGI, importación de CSV PresentMon y coach offline, cuatro exportaciones de perfiles y experimento reversible de listas inline. No cambia valores por defecto ni rendering: reutiliza los binarios y shaders verificados de 146a7d0 con su Build ID original para conservar compatibilidad. Instalación RC2 aparte con migración desde LOW-SPECS-0.9. No hay ganancia de FPS medida; pruebas de juego pendientes. Véase docs/BEDDIE_TECHNICAL_AUDIT.md, docs/BENCHMARK_RESULTS.md y docs/HARDWARE_OPTIMIZATION.md.
