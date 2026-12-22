@@ -18,7 +18,7 @@ static class InstallerTests {
             string migrationRoot = Path.Combine(root, "migration-selection");
             string selected = Path.Combine(migrationRoot, "VODKA 4GB Low Specs", "MSI-4.1");
             Check(Starter.LegacyDirectory(migrationRoot) == selected, "legacy fallback");
-            foreach (string version in new[] { "MSI-V5", "LOW-SPECS-0.9" }) {
+            foreach (string version in new[] { "MSI-V5", "LOW-SPECS-0.9", "LOW-SPECS-0.9-RC2" }) {
                 selected = Path.Combine(migrationRoot, "VODKA 4GB Low Specs", version);
                 Directory.CreateDirectory(selected);
                 // A folder alone must not win over a usable earlier configuration.

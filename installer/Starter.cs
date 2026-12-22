@@ -18,7 +18,7 @@ using System.Windows.Forms;
 static class Starter {
     internal static string LegacyDirectory(string root) {
         string legacy = Path.Combine(root, "VODKA 4GB Low Specs", "MSI-4.1");
-        foreach (string name in new[] { "MSI-V5", "LOW-SPECS-0.9" }) {
+        foreach (string name in new[] { "MSI-V5", "LOW-SPECS-0.9", "LOW-SPECS-0.9-RC2" }) {
             string candidate = Path.Combine(root, "VODKA 4GB Low Specs", name);
             if (File.Exists(Path.Combine(candidate, "launcher-config.json"))) legacy = candidate;
         }
@@ -173,12 +173,17 @@ static class Starter {
     }
     [STAThread] static int Main(string[] args) {
         bool verify = false, selftest = false;
-        string testDirectory = null;
+        string testDirectory = null, migrateFrom = null;
+        int waitForPid = 0;
         try {
             for (int i = 0; i < args.Length; ++i) {
                 if (args[i] == "--verificar") verify = true;
                 else if (args[i] == "--selftest") { selftest = true; verify = true; }
                 else if (args[i] == "--directorio" && i + 1 < args.Length) testDirectory = Path.GetFullPath(args[++i]);
+                else if (args[i] == "--migrate-from" && i + 1 < args.Length) migrateFrom = Path.GetFullPath(args[++i]);
+                else if (args[i] == "--wait-for-pid" && i + 1 < args.Length) {
+                    if (!Int32.TryParse(args[++i], out waitForPid) || waitForPid <= 0) throw new ArgumentException("PID de actualización inválido.");
+                }
                 else throw new ArgumentException("Argumento no reconocido.");
             }
             if (testDirectory != null && !verify) throw new ArgumentException("--directorio requiere --verificar; nunca inicia el lanzador.");
@@ -186,7 +191,11 @@ static class Starter {
             string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             if (String.IsNullOrWhiteSpace(root)) throw new IOException("Falta LocalAppData.");
             string legacy = LegacyDirectory(root);
-            string destination = Path.Combine(root, "VODKA 4GB Low Specs", "LOW-SPECS-0.9-RC2");
+            if (migrateFrom != null && !verify) {
+                if (!File.Exists(Path.Combine(migrateFrom, "launcher-config.json"))) throw new IOException("No se encuentra la configuración de origen.");
+                legacy = migrateFrom;
+            }
+            string destination = Path.Combine(root, "VODKA 4GB Low Specs", "LOW-SPECS-0.9-RC3");
             if (verify) {
                 destination = testDirectory ?? Path.Combine(Path.GetTempPath(), "VODKA-V5-Check-" + Guid.NewGuid().ToString("N"));
                 if (Directory.Exists(destination) || File.Exists(destination)) throw new IOException("La carpeta de prueba debe ser nueva.");
@@ -198,6 +207,16 @@ static class Starter {
                 Install(destination, legacy);
                 File.WriteAllText(destination + ".ok.txt", "VODKA LOW SPECS 0.9: extracción y reapertura verificadas.", Utf8);
                 return 0;
+            }
+            if (waitForPid > 0) {
+                Process previousProcess = null;
+                try { previousProcess = Process.GetProcessById(waitForPid); }
+                catch (ArgumentException) { }
+                if (previousProcess != null) {
+                    using (previousProcess) {
+                        if (!previousProcess.WaitForExit(30000)) throw new IOException("Cierra el lanzador anterior y vuelve a abrir esta actualización.");
+                    }
+                }
             }
             Process.Start(new ProcessStartInfo(Path.Combine(destination, "vodka-launcher.exe")) { WorkingDirectory = destination, UseShellExecute = false });
             return 0;
