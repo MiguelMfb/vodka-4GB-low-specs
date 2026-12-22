@@ -55,3 +55,4 @@ node_modules/
 
 # Local pnpm content store.
 .pnpm-store/
+/launcher/target/
