@@ -2,6 +2,8 @@
 
 # VODKA LOW SPECS 0.9
 
+**Nuevo [RC2 experimental](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9-low-specs-rc.2):** diagnóstico, benchmarking offline y experimento reversible de planificación. Conserva los binarios/shaders de 0.9 y tus ajustes; no hay ganancia de FPS medida. El botón habitual sigue descargando la versión anterior mientras pruebas el candidato.
+
 **6 GB – 4 GB VRAM SPECS · Portátiles NVIDIA RTX · RAM desde 16 GB**
 
 Motor comunitario basado en VODKA 0.9.0, con ajustes de memoria, streaming y un lanzador en español.
