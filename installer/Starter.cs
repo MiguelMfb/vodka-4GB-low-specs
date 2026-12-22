@@ -180,7 +180,9 @@ static class Starter {
             string legacy = Path.Combine(root, "VODKA 4GB Low Specs", "MSI-4.1");
             string previous = Path.Combine(root, "VODKA 4GB Low Specs", "MSI-V5");
             if (File.Exists(Path.Combine(previous, "launcher-config.json"))) legacy = previous;
-            string destination = Path.Combine(root, "VODKA 4GB Low Specs", "LOW-SPECS-0.9");
+            string lowSpecs = Path.Combine(root, "VODKA 4GB Low Specs", "LOW-SPECS-0.9");
+            if (File.Exists(Path.Combine(lowSpecs, "launcher-config.json"))) legacy = lowSpecs;
+            string destination = Path.Combine(root, "VODKA 4GB Low Specs", "LOW-SPECS-0.9-RC2");
             if (verify) {
                 destination = testDirectory ?? Path.Combine(Path.GetTempPath(), "VODKA-V5-Check-" + Guid.NewGuid().ToString("N"));
                 if (Directory.Exists(destination) || File.Exists(destination)) throw new IOException("La carpeta de prueba debe ser nueva.");
