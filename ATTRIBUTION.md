@@ -1,4 +1,4 @@
-# Licencias y atribuciones · VODKA MSI V5
+# Licencias y atribuciones · VODKA LOW SPECS 0.9
 
 Esta edición comunitaria de MiguelMfb conserva VODKA 0.9.0 de skuza-oss y sus contribuyentes, commit e71f45ab581e2a6e4562e3dd4413ee72a29add5b. VODKA deriva de LarpCity/larp. Se mantienen los avisos originales en los archivos fuente, CHANGELOG.md, docs/VODKA-UPSTREAM-README.md y las licencias de terceros. Licencia principal: GPL-3.0-or-later (LICENSE).
 

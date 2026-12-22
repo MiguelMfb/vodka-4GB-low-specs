@@ -1,23 +1,23 @@
 # VODKA LOW SPECS 0.9
 
-[![Descargas del EXE VODKA LOW SPECS 0.9](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v5.0.0-msi-rc.1/VODKA-LOW-SPECS-MSI-V5.exe?label=EXE%20MSI%20V5&color=blue)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v5.0.0-msi-rc.1)
+[![Descargas del EXE VODKA LOW SPECS 0.9](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v0.9-low-specs-ui.1/VODKA-LOW-SPECS-0.9.exe?label=EXE%20LOW%20SPECS%200.9&color=blue)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9-low-specs-ui.1)
 [![Descargas totales de archivos](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargas%20de%20archivos&color=green)](docs/DESCARGAS.md)
 
 Motor completo para Windows x64 basado en VODKA 0.9.0, con las personalizaciones MSI 4.1 y correcciones seleccionadas de Tequila 0.5.2. Edición comunitaria de MiguelMfb; no es una publicación oficial de skuza.
 
-**Candidato experimental `5.0.0-rc.1`.** El objetivo es 30 FPS reales sostenidos con Frame Generation desactivado en una RTX 3050 de 4 GB. No se ha demostrado ese rendimiento: este PC no tiene los archivos del juego. Consulta [validación y limitaciones](docs/MSI-VALIDACION.md).
+**VODKA LOW SPECS 0.9 · 6 GB – 4 GB VRAM SPECS.** La versión técnica de paquete sigue siendo `5.0.0-rc.1` por compatibilidad. El objetivo es 30 FPS reales sostenidos sin FG; no se ha demostrado. El video anterior RC4 con FG se documenta por separado. Consulta [validación y limitaciones](docs/MSI-VALIDACION.md).
 
 ## Descargar y abrir
 
-Descarga **VODKA-LOW-SPECS-MSI-V5.exe** desde las [publicaciones de este repositorio](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases). Comprueba su SHA-256 con `SHA256SUMS.txt` de la misma publicación. Es un ejecutable comunitario sin firma digital; conserva las protecciones de Windows.
+Descarga **VODKA-LOW-SPECS-0.9.exe** desde las [publicaciones de este repositorio](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases). Comprueba su SHA-256 con `SHA256SUMS-0.9.txt` de la misma publicación. Es un ejecutable comunitario sin firma digital; conserva las protecciones de Windows.
 
-Al abrirlo, extrae su motor y lanzador en `%LOCALAPPDATA%/VODKA 4GB Low Specs/MSI-V5` y muestra la bienvenida **VODKA LOW SPECS**. No requiere una instalación previa. Windows 10/11 x64, AVX2, Direct3D 12 y WebView2 son necesarios. Los componentes gráficos redistribuibles se obtienen con el descargador del lanzador, que verifica hashes y conserva licencias. Los 4 GB de VRAM siguen siendo un objetivo experimental, por debajo de los 8 GB recomendados upstream.
+Al abrirlo, extrae su motor y lanzador en `%LOCALAPPDATA%/VODKA 4GB Low Specs/LOW-SPECS-0.9` y muestra la bienvenida **VODKA LOW SPECS 0.9**. No requiere una instalación previa. Windows 10/11 x64, AVX2, Direct3D 12 y WebView2 son necesarios. Los componentes gráficos redistribuibles se obtienen con el descargador del lanzador, que verifica hashes y conserva licencias. Los 4/6 GB de VRAM siguen siendo experimentales, por debajo de los 8 GB recomendados upstream.
 
-Si ya usabas el EXE MSI 4.1, la primera instalación de V5 lee su configuración desde la carpeta MSI-4.1 y conserva las rutas de datos, caché y juego. El lanzador y motor de V5 se instalan aparte. No se borra ni se mueve la instalación anterior. Abre el EXE V5 para usar las correcciones nuevas; el EXE 4.1 conserva su motor original. Los perfiles originales se mantienen. Una ruta personalizada de reemplazos requiere revisar que corresponda a VODKA 0.9.0.
+La primera instalación lee configuración anterior desde MSI-V5 o MSI-4.1 y conserva las rutas de datos, caché y juego. El motor y lanzador nuevos se instalan aparte; la instalación anterior se conserva. Abre el EXE LOW SPECS 0.9 para usar esta versión. Los perfiles originales mantienen sus identificadores técnicos para migración. Una ruta personalizada de reemplazos requiere revisar que corresponda a VODKA 0.9.0.
 
 1. Elige la carpeta que contiene el ejecutable del juego en Ajustes → Lanzador → Carpetas.
 2. Revisa Sistema → Componentes e instala los recomendados.
-3. En una instalación nueva se selecciona **MSI V5 - 30 FPS sin FG**. Es un límite de 30 FPS, no una promesa de alcanzarlos. Los ocho perfiles anteriores siguen disponibles y algunos activan FG; desactívalo para comparar rendimiento real.
+3. En una instalación nueva se selecciona **LOW SPECS 0.9 - 30 FPS sin FG**. Es un límite de 30 FPS, no una promesa de alcanzarlos. Los ocho perfiles anteriores siguen disponibles y algunos activan FG; desactívalo para comparar rendimiento real.
 4. Prepara shaders si hace falta y pulsa Jugar. Dentro del juego, F10 abre el menú en español.
 
 El juego se obtiene por separado. Este repositorio y los paquetes no contienen archivos propietarios del juego, claves, partidas ni cachés derivadas. DLSS, XeSS, controles, presets y telemetría permanecen en el motor. La actualización del motor es manual para evitar que una actualización upstream sustituya las modificaciones MSI. Los componentes gráficos se descargan por separado normalmente.
@@ -60,3 +60,5 @@ Cada corrección se conserva como commit independiente y reversible. No se modif
 [GPU portátiles, equipos, CPU y RAM: candidatos y límites](docs/HARDWARE.md). RTX 3050/3050 Ti/3060/4050 Laptop; ejemplos documentados y estado experimental, sin garantías de FPS.
 
 [Qué cambia frente a VODKA 0.9.0 normal y qué rendimiento falta medir](docs/DIFERENCIAS-0.9.md).
+
+[Video de la edición personalizada RC4: capturas del contador, FG activado y límites de los resultados](docs/PRUEBA-VIDEO.md).

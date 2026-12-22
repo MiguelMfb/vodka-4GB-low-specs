@@ -18,6 +18,13 @@ export function bindUiTour(root: HTMLElement): void {
  const section = root.querySelector<HTMLElement>('.ui-tour')
  if (!section || section.dataset.bound) return
  section.dataset.bound = 'true'
+ const clip = section.querySelector<HTMLDetailsElement>('.performance-clip')!
+ clip.addEventListener('toggle', () => {
+  for (const image of clip.querySelectorAll<HTMLImageElement>('[data-fps-source]')) {
+   if (clip.open) image.src = new URL(`performance-clip/${image.dataset.fpsSource}`, document.baseURI).href
+   else image.removeAttribute('src')
+  }
+ })
  const details = section.querySelector<HTMLDetailsElement>('.ui-tour-browser')!
  const select = section.querySelector<HTMLSelectElement>('[data-tour-select]')!
  const image = section.querySelector<HTMLImageElement>('[data-tour-image]')!

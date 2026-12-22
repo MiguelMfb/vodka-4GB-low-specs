@@ -21,6 +21,9 @@
 .ui-hardware {margin-block:18px;}
 
 .low-specs-notes { margin-top: 24px; }
+.fps-crops { display: flex; flex-wrap: wrap; gap: 24px; margin-block: 20px; }
+.ui-tour .fps-crops img { width: 210px; height: 38px; border-radius: 0; }
+.fps-crops figure { max-width: 240px; }
 .low-specs-notes details { border-top: 1px solid var(--border); padding-block: 10px; }
 .low-specs-notes h3 { font-size: 17px; margin: 24px 0 10px; text-wrap: balance; }
 .comparison-scroll { overflow-x: auto; overscroll-behavior: contain; margin-block: 20px; }

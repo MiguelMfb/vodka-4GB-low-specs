@@ -11,3 +11,5 @@ Reproducción en launcher/capture/README.md. Los binarios de releases anteriores
 El instalador 0.9 usa LOW-SPECS-0.9 aparte; detecta configuración de MSI-V5 cuando existe, o MSI-4.1 como fallback. No reemplaza un payload anterior con hashes distintos.
 
 El inicio documenta ocho diferencias frente a 0.9.0 normal y separa cambios implementados de beneficios de rendimiento todavía no medidos. No publica estimaciones de FPS sin una comparación A/B real.
+
+El inicio también identifica VODKA/LarpCity/Tequila/MiguelMfb y sus aportaciones, resultados de tests y dos recortes del contador del video RC4 con FG. Los recortes son picos seleccionados con FPS reales visibles y carga diferida; no son una comparativa del motor actual. Véase PRUEBA-VIDEO.md.
