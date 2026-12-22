@@ -43,4 +43,4 @@ No se certifican GTX 1050/1050 Ti/1650/1650 Ti/1660 Ti, GTX 1060, series MX, Int
 
 Incluye modelo completo, VRAM dedicada, TGP, CPU, RAM, driver, versión de Windows, build ID, resolución, perfil y FG OFF. Mide escenas reales, 1% low/p99 y estabilidad; adjunta comprobación visual separada. No uses FPS del menú ni frames generados como evidencia. No publiques archivos del juego ni cachés privadas.
 
-Prueba histórica de juego, equipo confirmado por el propietario: MSI Thin 15 B13UC, Intel Core i5-13420H, RTX 3050 Laptop 4 GB y 16 GB RAM. Edición personalizada RC4 con FG activado; muestras seleccionadas de 37/19 y 36/18 FPS mostrados/reales. No es una validación de la nueva build ni una comparación A/B.
+Prueba histórica de juego, equipo confirmado por el propietario: MSI Thin 15 B13UC, Intel Core i5-13420H, RTX 3050 Laptop 4 GB y 16 GB RAM. Edición personalizada RC4 con FG activado; escalado Equilibrado e iluminación, texturas, sombras y resto de ajustes gráficos en Medio, según confirmación del propietario. Muestras seleccionadas de 37/19 y 36/18 FPS mostrados/reales. No es una validación de la nueva build ni una comparación A/B.

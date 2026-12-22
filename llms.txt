@@ -42,4 +42,4 @@ Custom VODKA 0.9.0-rc.4 with Frame Generation ON, not the current LOW SPECS buil
 
 [Video provenance, counter-only crops and limitations](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/main/docs/PRUEBA-VIDEO.md)
 
-Owner-confirmed historical RC4 FG-ON gameplay hardware: MSI Thin 15 B13UC, Intel Core i5-13420H, NVIDIA RTX 3050 Laptop 4 GB, 16 GB RAM. This is separate from the local Ryzen 5 7535HS build/test machine and does not validate the current build.
+Owner-confirmed historical RC4 FG-ON gameplay hardware: MSI Thin 15 B13UC, Intel Core i5-13420H, NVIDIA RTX 3050 Laptop 4 GB, 16 GB RAM. Owner-confirmed settings: Balanced upscaling; lighting, textures, shadows and all other graphics settings at Medium; Frame Generation ON. This is separate from the local Ryzen 5 7535HS build/test machine and does not validate the current build.
