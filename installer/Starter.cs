@@ -178,7 +178,9 @@ static class Starter {
             string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             if (String.IsNullOrWhiteSpace(root)) throw new IOException("Falta LocalAppData.");
             string legacy = Path.Combine(root, "VODKA 4GB Low Specs", "MSI-4.1");
-            string destination = Path.Combine(root, "VODKA 4GB Low Specs", "MSI-V5");
+            string previous = Path.Combine(root, "VODKA 4GB Low Specs", "MSI-V5");
+            if (File.Exists(Path.Combine(previous, "launcher-config.json"))) legacy = previous;
+            string destination = Path.Combine(root, "VODKA 4GB Low Specs", "LOW-SPECS-0.9");
             if (verify) {
                 destination = testDirectory ?? Path.Combine(Path.GetTempPath(), "VODKA-V5-Check-" + Guid.NewGuid().ToString("N"));
                 if (Directory.Exists(destination) || File.Exists(destination)) throw new IOException("La carpeta de prueba debe ser nueva.");
@@ -188,7 +190,7 @@ static class Starter {
             Install(destination, legacy);
             if (verify) {
                 Install(destination, legacy);
-                File.WriteAllText(destination + ".ok.txt", "MSI V5: extracción y reapertura verificadas.", Utf8);
+                File.WriteAllText(destination + ".ok.txt", "VODKA LOW SPECS 0.9: extracción y reapertura verificadas.", Utf8);
                 return 0;
             }
             Process.Start(new ProcessStartInfo(Path.Combine(destination, "vodka-launcher.exe")) { WorkingDirectory = destination, UseShellExecute = false });

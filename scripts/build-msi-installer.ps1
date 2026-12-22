@@ -8,7 +8,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
 if (-not $Payload) { $Payload = Join-Path $repo 'dist/vodka-win64.zip' }
-if (-not $Output) { $Output = Join-Path $repo 'dist/VODKA-LOW-SPECS-MSI-V5.exe' }
+if (-not $Output) { $Output = Join-Path $repo 'dist/VODKA-LOW-SPECS-0.9.exe' }
 $Payload = (Get-Item -LiteralPath $Payload).FullName
 $Output = [IO.Path]::GetFullPath($Output)
 $build = Join-Path $repo 'target/msi-installer'
