@@ -1,5 +1,9 @@
 # Changelog
 
+## RC2 · Auditoría y herramientas optativas
+
+Diagnóstico CPU/RAM/DXGI, importación de CSV PresentMon y coach offline, cuatro exportaciones de perfiles y experimento reversible de listas inline. No cambia valores por defecto ni rendering: reutiliza los binarios y shaders verificados de 146a7d0 con su Build ID original para conservar compatibilidad. Instalación RC2 aparte con migración desde LOW-SPECS-0.9. No hay ganancia de FPS medida; pruebas de juego pendientes. Véase docs/BEDDIE_TECHNICAL_AUDIT.md, docs/BENCHMARK_RESULTS.md y docs/HARDWARE_OPTIMIZATION.md.
+
 ## Interfaz VODKA LOW SPECS 0.9
 
 Marca pública VODKA LOW SPECS 0.9, objetivos 4/6 GB VRAM y RAM desde 16 GB. Inicio permanente con novedades, galería manual de 17 capturas de demostración WebP y ficha de hardware experimental. Las capturas se generan headless sin abrir el motor. Sin cambios de shaders, caché, presupuestos GPU ni rendering. Los identificadores de migración históricos se conservan. Consulte docs/UI-0.9.md y docs/HARDWARE.md.

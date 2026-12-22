@@ -2,6 +2,8 @@
 
 # VODKA LOW SPECS 0.9
 
+**RC2 experimental:** auditoría Beddie y herramientas optativas de diagnóstico y comparación, con los mismos binarios y shaders de 0.9. [Guía y experimentos reversibles](docs/HARDWARE_OPTIMIZATION.md) · [Pruebas y límites](docs/BENCHMARK_RESULTS.md). No hay mejora de FPS medida ni cambios automáticos de ajustes.
+
 **6 GB – 4 GB VRAM SPECS · Portátiles NVIDIA RTX · RAM desde 16 GB**
 
 Motor comunitario basado en VODKA 0.9.0, con ajustes de memoria, streaming y un lanzador en español.
