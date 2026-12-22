@@ -988,6 +988,17 @@ static KEPT_PRELOADED: AtomicU64 = AtomicU64::new(0);
 static KEPT_COMPUTE: AtomicU64 = AtomicU64::new(0);
 static RELEASED: AtomicU64 = AtomicU64::new(0);
 
+/// PSOs retained by Pending::made. Warmups released without a draw do not
+/// enter these counters. VODKA keeps published Pending values in SHARED for
+/// the process lifetime; unlike Tequila it has no hydrated/cold-release tier.
+/// Adapted from recompdev/tequila@8dc460009cb306581722ab217a9a49da58e1631c
+/// (recompdev, GPL-3.0-or-later).
+pub(crate) fn live_count() -> u64 {
+    KEPT_FOR_DRAWS.load(Ordering::Relaxed)
+        + KEPT_PRELOADED.load(Ordering::Relaxed)
+        + KEPT_COMPUTE.load(Ordering::Relaxed)
+}
+
 /// Signalled whenever a worker has made a pipeline.
 static DONE: (Mutex<()>, Condvar) = (Mutex::new(()), Condvar::new());
 /// Active waiters sleeping on [`DONE`], updated with `SeqCst` so

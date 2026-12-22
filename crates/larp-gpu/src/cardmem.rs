@@ -726,7 +726,7 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64, f: Figures, in
         level,
         // (Each host pipeline's code lies in the card's memory in no pool:
         // what the driver holds grows with them.)
-        pipelines = { let [made, loaded, ..] = crate::pipeline::host_counts(); made + loaded },
+        pipelines = crate::pipeline::live_host_count(),
         // Logical copies overlap their physical heaps. Never add these gauges.
         copies_owned_mb = mb(crate::shadow::owned_copies()[1] + crate::shadow::uploaded_copies()[1]),
         copies_mapped_win_mb = mb(crate::shadow::MAPPED[0].load(Relaxed)),

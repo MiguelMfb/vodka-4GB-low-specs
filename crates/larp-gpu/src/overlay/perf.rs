@@ -718,7 +718,7 @@ mod sampler {
                 vram: groups.map(|[local, _]| super::vram(local)),
                 shared: groups.and_then(|[_, [budget, used, ..]]| (used >= 1 << 29).then_some((used, budget))),
                 frame_warp: crate::framewarp::overlay_stats().map(frame_warp),
-                pipelines: pipelines(crate::pipeline::host_counts()),
+                pipelines: pipelines(crate::pipeline::host_counts(), crate::pipeline::live_host_count()),
             }
         }
     }
@@ -730,9 +730,10 @@ mod sampler {
         if unsafe { GlobalMemoryStatusEx(&mut status) } != 0 { status.ullTotalPhys } else { 0 }
     }
 
-    fn pipelines([made, loaded, making, waiting]: [u64; 4]) -> Pipelines {
-        // Waiting includes the pipelines being made.
-        Pipelines { ready: made + loaded, making, queued: waiting.saturating_sub(making) }
+    fn pipelines([_, _, making, waiting]: [u64; 4], retained: u64) -> Pipelines {
+        // Lifetime make/load totals include discarded warmups. Waiting
+        // includes the pipelines being made, not just queued work.
+        Pipelines { ready: retained, making, queued: waiting.saturating_sub(making) }
     }
 
     fn frame_warp(fw: crate::framewarp::OverlayStats) -> FrameWarp {
@@ -952,8 +953,10 @@ mod sampler {
 
         #[test]
         fn pipeline_queue_excludes_work_already_in_progress() {
-            assert_eq!(pipelines([4, 10, 2, 42]), Pipelines { ready: 14, making: 2, queued: 40 });
-            assert_eq!(pipelines([0, 0, 2, 1]).queued, 0);
+            // Eleven of fourteen creations were discarded warmups. Only
+            // the three retained PSOs may be reported as ready.
+            assert_eq!(pipelines([4, 10, 2, 42], 3), Pipelines { ready: 3, making: 2, queued: 40 });
+            assert_eq!(pipelines([0, 0, 2, 1], 0).queued, 0);
         }
 
         #[test]
