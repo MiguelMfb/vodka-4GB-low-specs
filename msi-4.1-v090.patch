@@ -1,0 +1,1655 @@
+diff --git a/apps/larp/build.rs b/apps/larp/build.rs
+index bf8c9d18ff2a2d7b7700425df87ed698cb6865ac..4d687b01532c0bd1666854b045e00d9037682ff9 100644
+--- a/apps/larp/build.rs
++++ b/apps/larp/build.rs
+@@ -37,6 +37,12 @@ fn main() {
+         println!("cargo:rustc-link-arg-bins=/EXPORT:D3D12SDKVersion,DATA");
+         println!("cargo:rustc-link-arg-bins=/EXPORT:D3D12SDKPath,DATA");
+     }
++    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu")
++        && std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
++        let def = PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("agility.def");
++        std::fs::write(&def, "EXPORTS\nD3D12SDKVersion DATA\nD3D12SDKPath DATA\n").unwrap();
++        println!("cargo:rustc-link-arg-bins={}", def.display());
++    }
+     replacements();
+     build_id();
+ }
+@@ -125,8 +131,8 @@ fn compile(dxc: &Path, from: &Path, to: &Path, profile: &str, opt: &str) -> Resu
+ fn stage_replacements(out: &Path, built: &[PathBuf]) {
+     let cargo_out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
+     // <profile>/build/larp-<hash>/out
+-    let Some(bin) = cargo_out.ancestors().nth(2)
+-        .filter(|p| p.ends_with("build")).and_then(Path::parent) else {
++    let Some(bin) = cargo_out.ancestors().take(4)
++        .find(|p| p.ends_with("build")).and_then(Path::parent) else {
+         println!("cargo:warning=Cannot locate the profile folder from {}", cargo_out.display());
+         return;
+     };
+diff --git a/crates/larp-gpu/src/cardmem.rs b/crates/larp-gpu/src/cardmem.rs
+index c71654f27d3700799a3f97b1c26fd5d5eb1f4995..b3703cf63266ffb1417fc28a153b60b164901f67 100644
+--- a/crates/larp-gpu/src/cardmem.rs
++++ b/crates/larp-gpu/src/cardmem.rs
+@@ -215,6 +215,11 @@ pub(crate) fn sample_id() -> u64 {
+     SAMPLE.load(Relaxed)
+ }
+ 
++// Diagnostics must never wait on a DXGI budget refresh in the present path.
++pub(crate) fn msi_cached_figures() -> Option<Figures> {
++    LOOK.try_lock().ok().and_then(|state| state.figures)
++}
++
+ static LOOK: Mutex<Look> = Mutex::new(Look {
+     frame: 0, at: None, figures: None, heaps: 0, slabs: 0, placed: 0, over_since: None, margin_since: None,
+ });
+diff --git a/crates/larp-gpu/src/draw.rs b/crates/larp-gpu/src/draw.rs
+index f13dd236c3767203d1406794c13f58f05ef90c9a..e48df831ea7b2a6f0ec04eeb0ac2f9c7c259691b 100644
+--- a/crates/larp-gpu/src/draw.rs
++++ b/crates/larp-gpu/src/draw.rs
+@@ -7020,6 +7020,38 @@ fn set(roots: &mut Vec<Root>, slot: u32, root: Root) {
+ 
+ // A missing record compacts target_views. A later, shorter binding can
+ // match all surviving views but must still publish the complete set to RR.
++// MSI 4.1: combine LMB's single-read binding with RC4's unchanged-view shortcut.
++// A missing view compacts the output, so the next binding must revalidate its length.
++#[inline]
++fn refresh_target_views<T: PartialEq>(
++    allow_same: bool,
++    previous_handles: usize,
++    views: &mut Vec<T>,
++    handles: &[u64],
++    mut resolve: impl FnMut(u64) -> Option<T>,
++    mut missing: impl FnMut(u64),
++) -> bool {
++    let mut same = allow_same && previous_handles == views.len() && handles.len() == views.len();
++    if !same {
++        views.clear();
++    }
++    for (i, &handle) in handles.iter().enumerate() {
++        let record = resolve(handle);
++        if same {
++            if record.as_ref() == Some(&views[i]) {
++                continue;
++            }
++            views.truncate(i);
++            same = false;
++        }
++        match record {
++            Some(view) => views.push(view),
++            None => missing(handle),
++        }
++    }
++    same
++}
++
+ fn same_target_views<T: PartialEq>(
+     previous_handles: usize,
+     views: &[T],
+@@ -7993,11 +8025,21 @@ impl State {
+             return;
+         }
+         let next_depth = crate::descriptor::dsv_record(depth);
+-        let same = self.targets_set
++        let reusable = self.targets_set
+             && next_depth == self.depth_view
+             && self.targets.len() == self.target_views.len()
+-            && (self.depth_view.is_none() || self.depth != 0)
+-            && same_target_views(self.target_handles.len(), &self.target_views, handles, crate::descriptor::rtv_record);
++            && (self.depth_view.is_none() || self.depth != 0);
++        static SINGLE_READ: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++        let single = *SINGLE_READ.get_or_init(|| std::env::var("MSI_V41_VIEWS").as_deref() == Ok("1"));
++        let missing = |h: u64| {
++            once!(handle = format_args!("{h:#x}"), "render target: no recorded view");
++        };
++        let same = if single {
++            refresh_target_views(reusable, self.target_handles.len(), &mut self.target_views, handles,
++                crate::descriptor::rtv_record, missing)
++        } else {
++            reusable && same_target_views(self.target_handles.len(), &self.target_views, handles, crate::descriptor::rtv_record)
++        };
+         self.target_handles.clear();
+         self.target_handles.extend_from_slice(handles);
+         self.depth_handle = depth;
+@@ -8005,14 +8047,13 @@ impl State {
+         if same {
+             return;
+         }
+-        self.target_views.clear();
+-        for &h in handles {
+-            match crate::descriptor::rtv_record(h) {
+-                Some(record) => self.target_views.push(record),
+-                None => once!(
+-                    handle = format_args!("{h:#x}"),
+-                    "render target: no recorded view"
+-                ),
++        if !single {
++            self.target_views.clear();
++            for &h in handles {
++                match crate::descriptor::rtv_record(h) {
++                    Some(record) => self.target_views.push(record),
++                    None => missing(h),
++                }
+             }
+         }
+         self.depth_view = next_depth;
+@@ -19401,6 +19442,42 @@ mod tests {
+         assert_eq!(offset_of!(GraphicsBindMarker, has_root_unk), 77);
+     }
+ 
++    #[test]
++    fn msi_target_refresh_matches_rebind_and_reads_each_slot_once() {
++        for n in 0..=8 {
++            for allow in [false, true] {
++                for prev in [n, n+1] {
++                    for change in 0..=n {
++                        for replace in [0, 42, 2] {
++                            let mut handles: Vec<u64> = (1..=n as u64).collect();
++                            let mut views = handles.clone();
++                            if change < n { handles[change] = replace; }
++                            let resolve = |h| (h != 0).then_some(h);
++                            let expected = allow && same_target_views(prev, &views, &handles, resolve);
++                            let mut reads = 0;
++                            let mut missing = Vec::new();
++                            let same = refresh_target_views(allow, prev, &mut views, &handles,
++                                |h| { reads += 1; resolve(h) }, |h| missing.push(h));
++                            assert_eq!(same, expected);
++                            assert_eq!(reads, n);
++                            assert_eq!(views, handles.iter().copied().filter_map(resolve).collect::<Vec<_>>());
++                            assert_eq!(missing.len(), handles.iter().filter(|&&h| h == 0).count());
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn msi_target_refresh_handles_multiple_holes_and_changed_lengths() {
++        let mut views = vec![1, 2, 3, 4];
++        for (prev, next) in [(4, &[1, 0, 0, 4][..]), (4, &[1, 4]), (2, &[1, 4, 5]), (3, &[])] {
++            assert!(!refresh_target_views(true, prev, &mut views, next, |h| (h != 0).then_some(h), |_| {}));
++            assert_eq!(views, next.iter().copied().filter(|h| *h != 0).collect::<Vec<_>>());
++        }
++    }
++
+     #[test]
+     fn complete_binding_after_a_missing_target_must_refresh_the_gbuffer() {
+         let resolve = |handle: u64| (handle != 0).then_some(handle);
+diff --git a/crates/larp-gpu/src/heaps.rs b/crates/larp-gpu/src/heaps.rs
+index 74b5481ec3b6e05b3b77c5a16ccd7f3a543c5477..550848beffa6bae3e7691975501d8c4da3181e18 100644
+--- a/crates/larp-gpu/src/heaps.rs
++++ b/crates/larp-gpu/src/heaps.rs
+@@ -445,8 +445,16 @@ fn trim_upload(empty: usize, since: Option<u64>, now: u64, limit: usize, newest:
+ /// Freeing a heap can enter the driver, so release after unlocking the table.
+ pub(crate) fn second() {
+     let headroom = crate::pipeline::avail_memory_headroom();
+-    let ram = ram_pressure(low_ram(), headroom);
++    let previous = low_ram();
++    let ram = ram_pressure(previous, headroom);
+     LOW_RAM.store(ram, Ordering::Relaxed);
++    static MSI_TICK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
++    if (previous != ram || MSI_TICK.fetch_add(1, Ordering::Relaxed).is_multiple_of(30))
++        && let Some((commit,physical)) = headroom
++    {
++        tracing::info!(commit_free_mib = commit >> 20, ram_free_mib = physical >> 20,
++            pool_limit_mib = crate::pager::msi_pool_limit_mb(), low_ram = ram, "MSI V2: memoria");
++    }
+     if let Some(report) = ON_RAM_PRESSURE.get() {
+         report(ram);
+     }
+diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
+index 6ee77af77d153a8c88f37386aa533c083a37126e..598005c0751b5c7eca9e8919a8a40ab467eacab8 100644
+--- a/crates/larp-gpu/src/host.rs
++++ b/crates/larp-gpu/src/host.rs
+@@ -3529,6 +3529,8 @@ pub(crate) fn note_hitch_us(slot: usize, us: u64) {
+     }
+ }
+ 
++mod msi;
++
+ fn hitch_threshold_us() -> u64 {
+     static THRESH: OnceLock<u64> = OnceLock::new();
+     *THRESH.get_or_init(|| {
+@@ -21855,7 +21857,9 @@ struct Meter {
+     /// presents since the last logged line, in microseconds
+     /// ([`Meter::intervals_line`]).
+     presented: Option<std::time::Instant>,
++    msi: msi::Sampler,
+     intervals: Vec<u32>,
++    interval_steps: Vec<u32>,
+     adaptive_wait_us: u64,
+     prep_copies: HitchCopies,
+     back_copies: HitchCopies,
+@@ -21884,7 +21888,9 @@ impl Meter {
+             card_barriers: inline_card_barriers(),
+             logged: now,
+             presented: None,
++            msi: msi::Sampler::default(),
+             intervals: Vec::new(),
++            interval_steps: Vec::new(),
+             adaptive_wait_us: 0,
+             prep_copies: HitchCopies::default(),
+             back_copies: HitchCopies::default(),
+@@ -21903,7 +21909,9 @@ impl Meter {
+         let mut times = std::mem::take(&mut self.intervals);
+         let adaptive_wait_us = std::mem::take(&mut self.adaptive_wait_us);
+         if times.len() >= 2 {
+-            let mut steps: Vec<u32> = times.windows(2).map(|w| w[0].abs_diff(w[1])).collect();
++            let steps = &mut self.interval_steps;
++            steps.clear();
++            steps.extend(times.windows(2).map(|w| w[0].abs_diff(w[1])));
+             times.sort_unstable();
+             steps.sort_unstable();
+             let at = |sorted: &[u32], share: f64| {
+@@ -21920,9 +21928,9 @@ impl Meter {
+                 at(&times, 0.95),
+                 at(&times, 0.99),
+                 at(&times, 1.0),
+-                at(&steps, 0.5),
+-                at(&steps, 0.95),
+-                at(&steps, 1.0),
++                at(steps, 0.5),
++                at(steps, 0.95),
++                at(steps, 1.0),
+                 times.iter().map(|&us| u64::from(us)).sum::<u64>(),
+             );
+         }
+@@ -21957,14 +21965,23 @@ impl Meter {
+         if let Some(before) = self.presented.replace(now) {
+             let dt_us = (now - before).as_micros().min(u128::from(u32::MAX)) as u32;
+             self.intervals.push(dt_us);
++            self.msi.record(dt_us, &h_us, copies[1], frame_draws, frame_card_copies, frame_card_barriers);
+             self.adaptive_wait_us += h_us[HITCH_ADAPTIVE_WAIT];
+             crate::reflex::frame_load(crate::reflex::Load {
+                 gpu_wait_us: h_us[HITCH_GPU_WAIT],
+                 present_us: h_us[HITCH_PRESENT],
+                 paced_us,
+             });
+-            if thresh > 0 && u64::from(dt_us) >= thresh && !crate::pipeline::startup_active() {
+-                let (recovers, wait_us) = FRAME_BATCH_STATS.get().map_or((0, 0), |take| take());
++            let hitch = thresh > 0 && u64::from(dt_us) >= thresh && !crate::pipeline::startup_active();
++            let (recovers, wait_us) = if hitch {
++                FRAME_BATCH_STATS.get().map_or((0, 0), |take| take())
++            } else {
++                (0, 0)
++            };
++            if hitch
++                && (recovers != 0 || wait_us != 0 || detail.is_some()
++                    || cfg!(feature = "diagnostics") || self.msi.should_log(dt_us))
++            {
+                 // Samples overlap across workers and nested waits. They
+                 // cannot be summed or subtracted from wall-clock time.
+                 tracing::warn!(
+diff --git a/crates/larp-gpu/src/host/msi.rs b/crates/larp-gpu/src/host/msi.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..1ac0d11eb09bd90022a434f5a28c56498120285c
+--- /dev/null
++++ b/crates/larp-gpu/src/host/msi.rs
+@@ -0,0 +1,118 @@
++//! Optional MSI V2 sampler. Timing counters overlap. Zero budget means unavailable.
++use std::sync::mpsc::{sync_channel, SyncSender};
++use std::io::{BufWriter, Write};
++use std::time::{SystemTime, UNIX_EPOCH};
++
++const FIELDS: &str = "frame,time_us,dt_us,present_us,gpu_wait_us,prep_us,pso_wait_us,copy_bytes,draws,budget_bytes,used_bytes,system_budget_bytes,thin_us,residency_us,pressure,card_copies,barriers,utc_us,discarded,dlssfg_us,frame_wait_us,heapfeed_us,pre_prep_us";
++type Row = [u64; 23];
++
++#[derive(Default)]
++pub(super) struct Sampler {
++    frames: u64,
++    elapsed: u64,
++    next: u64,
++    every: bool,
++    tx: Option<SyncSender<Row>>,
++    lost: u64,
++    anchor: u64,
++}
++
++fn utc_us() -> u64 {
++    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_micros() as u64
++}
++
++fn start() -> Option<SyncSender<Row>> {
++    let path = if let Some(dir) = std::env::var_os("MSI_CAPTURE_DIR") {
++        std::path::PathBuf::from(dir).join(format!("frames-{}-{}.csv",std::process::id(),utc_us()))
++    } else {
++        std::path::PathBuf::from(std::env::var_os("MSI_FRAME_CSV")?)
++    };
++    let (tx,rx) = sync_channel::<Row>(1024);
++    std::thread::Builder::new().name("msi-csv".into()).spawn(move || {
++        let write = || -> std::io::Result<()> {
++            let mut file = BufWriter::new(std::fs::File::create_new(&path)?);
++            writeln!(file, "{FIELDS}")?;
++            let mut flush_at = 0;
++            for row in rx {
++                for (i,value) in row.iter().enumerate() {
++                    if i != 0 { file.write_all(b",")?; }
++                    write!(file, "{value}")?;
++                }
++                writeln!(file)?;
++                if row[1] >= flush_at {
++                    file.flush()?;
++                    flush_at = row[1] + 250_000;
++                }
++            }
++            file.flush()
++        };
++        if let Err(err) = write() { tracing::warn!(%err, "MSI: captura no disponible"); }
++    }).ok()?;
++    Some(tx)
++}
++
++impl Sampler {
++    pub(super) fn record(&mut self, dt: u32, h: &[u64;12], bytes: u64, draws: u64, copies: u64, barriers: u64) {
++        self.elapsed += u64::from(dt);
++        self.frames += 1;
++        if self.frames == 1 {
++            self.every = std::env::var_os("LARP_HITCH_MS").is_some();
++            self.tx = start();
++            if self.tx.is_some() { self.anchor = utc_us().saturating_sub(self.elapsed); }
++        }
++        let Some(tx) = &self.tx else { return };
++        let (budget,used,system) = crate::cardmem::msi_cached_figures().map_or((0,0,0), |m| (m.budget,m.used,m.system));
++        let row = [self.frames,self.elapsed,u64::from(dt),h[super::HITCH_PRESENT],
++            h[super::HITCH_GPU_WAIT],h[super::HITCH_PREP],h[super::HITCH_PSO_WAIT],bytes,draws,budget,used,system,
++            h[super::HITCH_THIN_WAIT],h[super::HITCH_RESIDENCY],u64::from(crate::cardmem::pressure_level()),
++            copies,barriers,self.anchor+self.elapsed,self.lost,h[super::HITCH_DLSSFG],h[super::HITCH_FRAME_WAIT],
++            h[super::HITCH_HEAPFEED],h[super::HITCH_PRE_PREP]];
++        match tx.try_send(row) {
++            Ok(()) => {}
++            Err(std::sync::mpsc::TrySendError::Full(_)) => self.lost += 1,
++            Err(std::sync::mpsc::TrySendError::Disconnected(_)) => self.tx = None,
++        }
++    }
++
++    pub(super) fn should_log(&mut self, dt: u32) -> bool {
++        if self.every || dt >= 150_000 { return true; }
++        if self.elapsed < self.next { return false; }
++        self.next = self.elapsed + 1_000_000;
++        true
++    }
++}
++
++#[test]
++fn preserves_stalls_and_diagnostics() {
++    let mut s = Sampler::default();
++    assert!(s.should_log(70_000));
++    assert!(!s.should_log(70_000));
++    assert!(s.should_log(160_000));
++    s.elapsed = 1_000_000;
++    assert!(s.should_log(70_000));
++    s.every = true;
++    assert!(s.should_log(70_000));
++}
++
++#[test]
++fn msi_queue_pressure_does_not_block() {
++    let (tx,rx) = sync_channel(1);
++    let mut s = Sampler { frames:1, tx: Some(tx), ..Default::default() };
++    let mut h = [0;12];
++    h[super::HITCH_THIN_WAIT] = 421;
++    h[super::HITCH_DLSSFG] = 321;
++    s.record(15000,&h,7,11,2,3);
++    s.record(17000,&h,9,14,3,4);
++    let row = rx.try_recv().unwrap();
++    assert_eq!(row.len(),FIELDS.split(',').count());
++    assert_eq!(row[12],421);
++    assert_eq!(row[19],321);
++    assert_eq!(row[15],2);
++    assert_eq!(row[16],3);
++    s.record(18000,&h,0,0,0,0);
++    let last = rx.try_recv().unwrap();
++    assert_eq!((last[0],last[1],last[18]),(4,50000,1));
++    drop(rx);
++    s.record(11000,&h,0,0,0,0);
++    assert!(s.tx.is_none());
++}
+diff --git a/crates/larp-gpu/src/list/thin.rs b/crates/larp-gpu/src/list/thin.rs
+index e4a0de60972c53748260c9e7aa2dfbd61580051c..61b79ec734ad9467ae6de5889e2df13b70ebc8cb 100644
+--- a/crates/larp-gpu/src/list/thin.rs
++++ b/crates/larp-gpu/src/list/thin.rs
+@@ -4171,7 +4171,12 @@ impl Batch {
+                     {
+                         let inner = held(&rec.inner);
+                         if !settled_unlocked(rec, &inner, placer) {
++                            let start = (threshold != 0).then(std::time::Instant::now);
+                             rec.wait_for_change(inner, true, std::time::Duration::from_millis(2));
++                            if let Some(start) = start {
++                                sleep_us += start.elapsed().as_micros() as u64;
++                                waits += 1;
++                            }
+                         }
+                     }
+                     continue;
+diff --git a/crates/larp-gpu/src/pager.rs b/crates/larp-gpu/src/pager.rs
+index fe222d8c991ad18217e6a1a23f1b58e5baac31b6..92a59496121362e1f1097e1f56bace4bd4b87bb5 100644
+--- a/crates/larp-gpu/src/pager.rs
++++ b/crates/larp-gpu/src/pager.rs
+@@ -209,6 +209,56 @@ fn configured_warm_cap() -> Option<u64> {
+     })
+ }
+ 
++// MSI V2: RC4 already uses Windows commit headroom, including the page file.
++// On 16 GiB systems do not mistake a large commit limit for resident RAM.
++// Taper only unused pages above the existing 2 GiB physical low-water mark.
++// Never request more than the stock policy. Quantize to avoid tiny trims.
++fn msi_warm_cap(stock: u64, installed: Option<u64>, room: Option<(u64,u64)>, previous: u64) -> u64 {
++    let (Some(ram), Some((commit, physical))) = (installed, room) else { return stock };
++    if ram == 0 || ram > KEEP_INSTALLED { return stock; }
++    const STEP: u64 = 32 << 20;
++    let resident = physical.saturating_sub(2 << 30) / 4;
++    let virtual_spare = commit.saturating_sub(HEADROOM_CRITICAL) / 8;
++    let target = stock.min(resident).min(virtual_spare) / STEP * STEP;
++    target.min(previous.saturating_add(STEP))
++}
++
++fn msi_enabled() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    *ON.get_or_init(|| std::env::var("MSI_MEMORY").as_deref() != Ok("0"))
++}
++
++pub(crate) fn msi_pool_limit_mb() -> u64 {
++    if crate::heaps::low_ram() { return 0; }
++    LAST_WARM_CAP.load(Relaxed).min(configured_warm_cap().unwrap_or(u64::MAX)) >> 20
++}
++
++#[test]
++fn msi_physical_and_commit_guards() {
++    let gb = 1u64 << 30;
++    let mb = 1u64 << 20;
++    let cap = |c, p, old| {
++        let room = Some((c,p));
++        let installed = Some(16 * gb);
++        msi_warm_cap(warm_cap_for(true,installed,room),installed,room,old)
++    };
++    assert_eq!(cap(28*gb, 2*gb, 512*mb), 0);
++    assert_eq!(cap(28*gb, 3*gb, 512*mb), 256*mb);
++    assert_eq!(cap(28*gb, 4*gb, 512*mb), 512*mb);
++    assert_eq!(cap(28*gb, 5*gb, 0), 32*mb);
++    assert_eq!(cap(3*gb, 8*gb, 512*mb), 0);
++    assert_eq!(cap(4*gb, 8*gb, 512*mb), 128*mb);
++    assert_eq!(msi_warm_cap(512*mb,None,None,0),512*mb);
++    assert_eq!(msi_warm_cap(gb,Some(32*gb),Some((gb,gb)),0),gb);
++    for i in 0..=64 {
++        for j in 0..=64 {
++            let room = Some((i * gb / 4,j * gb / 4));
++            let stock = warm_cap_for(true,Some(16*gb),room);
++            assert!(msi_warm_cap(stock,Some(16*gb),room,gb) <= stock);
++        }
++    }
++}
++
+ /// Sample before acquiring either pager lock. Contenders reuse the last
+ /// sample instead of waiting on a system query.
+ fn cached_warm_cap() -> u64 {
+@@ -220,13 +270,19 @@ fn cached_warm_cap() -> u64 {
+         }
+     }
+     if crate::heaps::low_ram() {
++        if msi_enabled() { LAST_WARM_CAP.store(0, Relaxed); }
+         return 0;
+     }
+     let limit = configured_warm_cap().unwrap_or(u64::MAX);
+     if let Ok(mut checked) = WARM_CAP_CACHE.try_lock() {
+         let now = std::time::Instant::now();
+         if checked.is_none_or(|last| now.saturating_duration_since(last) >= HEADROOM_REFRESH) {
+-            let cap = warm_cap_for(keep_commit(), installed_memory(), crate::pipeline::avail_memory_headroom());
++            let installed = installed_memory();
++            let room = crate::pipeline::avail_memory_headroom();
++            let stock = warm_cap_for(keep_commit(), installed, room);
++            let cap = if msi_enabled() {
++                msi_warm_cap(stock, installed, room, LAST_WARM_CAP.load(Relaxed))
++            } else { stock };
+             LAST_WARM_CAP.store(cap, Relaxed);
+             *checked = Some(now);
+         }
+diff --git a/crates/larp-gpu/src/pipeline/make.rs b/crates/larp-gpu/src/pipeline/make.rs
+index 8135a5e21550fd9d169b7451ac736cade3408239..d9921eeefc04229d7e5ad342a4da8a8638737f8d 100644
+--- a/crates/larp-gpu/src/pipeline/make.rs
++++ b/crates/larp-gpu/src/pipeline/make.rs
+@@ -41,6 +41,29 @@ use super::{Shader, headroom};
+ use super::host::{GraphicsState, HostPipeline};
+ 
+ mod prebind;
++#[path = "msi_priority.rs"]
++mod msi_priority;
++
++fn preload_score(key: &str) -> u64 {
++    static HINTS: OnceLock<msi_priority::Priorities> = OnceLock::new();
++    let Some(dir) = super::blobs::dir() else { return 0 };
++    HINTS.get_or_init(|| {
++        let hints = if std::env::var("MSI_PIPELINE_PRIORITY").as_deref() == Ok("0") {
++            msi_priority::Priorities::default()
++        } else {
++            msi_priority::Priorities::load(Some(dir.as_path()))
++        };
++        let seed = hints.len();
++        let adaptive = seed > 0 && std::env::var("MSI_V4_LEARN").as_deref() == Ok("1");
++        let hints = match std::env::current_exe() {
++            Ok(exe) if adaptive => hints.with_history(&exe.with_file_name("logs").join("launcher.log")),
++            _ => hints,
++        };
++        let single_read = std::env::var("MSI_V41_VIEWS").as_deref() == Ok("1");
++        tracing::info!(seed, adaptive, single_read, entries = hints.len(), "MSI V4.1: prioridad de pipelines cargada");
++        hints
++    }).score(key)
++}
+ 
+ /// Startup preload priority tiers for graphics pipelines kept resident in RAM.
+ const TIER_NONE: u8 = 0;
+@@ -399,6 +422,8 @@ pub(crate) struct Pending {
+     owner: AtomicU64,
+     /// Startup preload tier ([`TIER_NONE`]..=[`TIER_PREDICTED`]).
+     preload_tier: AtomicU8,
++    // Optional, bounded startup hint. Never changes admission or pipeline identity.
++    preload_score: u64,
+     made: OnceLock<Option<HostPipeline>>,
+     // Published only after ready has accounted for first use. A preloaded
+     // pipeline can be peeked before its first draw without consuming it.
+@@ -461,6 +486,7 @@ impl Pending {
+             queue_state: AtomicU8::new(NOT_QUEUED),
+             owner: AtomicU64::new(0),
+             preload_tier: AtomicU8::new(tier),
++            preload_score: preload_score(&key),
+             made: OnceLock::new(),
+             drawn: Default::default(),
+             key,
+@@ -479,15 +505,17 @@ impl Pending {
+     /// (`super::quad_pipeline`): the same shaders and graphics state, and a key
+     /// of its own.
+     pub(crate) fn quad_of(base: &Arc<Pending>) -> Pending {
++        let key = quad_key(&base.key);
+         Pending {
+             shaders: base.shaders.clone(),
+             graphics: None,
+             queue_state: AtomicU8::new(NOT_QUEUED),
+             owner: AtomicU64::new(0),
+             preload_tier: AtomicU8::new(TIER_NONE),
++            preload_score: preload_score(&key),
+             made: OnceLock::new(),
+             drawn: Default::default(),
+-            key: quad_key(&base.key),
++            key,
+             asked: AtomicU64::new(u64::MAX),
+             warmed: AtomicBool::new(false),
+             slow: AtomicBool::new(false),
+@@ -3037,7 +3065,10 @@ impl Queue {
+             self.compute_queued.push_back(p.clone());
+         } else {
+             match p.preload_tier() {
+-                TIER_DRAWN => self.preload_drawn.push_back(p.clone()),
++                TIER_DRAWN => {
++                    let at = msi_priority::insertion_index(&self.preload_drawn, p.preload_score, |other| other.preload_score);
++                    self.preload_drawn.insert(at, p.clone());
++                }
+                 TIER_NO_DEPTH_SHADOW => self.preload_shadows.push_back(p.clone()),
+                 TIER_NO_DEPTH_OTHER | TIER_PREDICTED => self.preload_other.push_back(p.clone()),
+                 _ => self.queued.push_back(p.clone()),
+@@ -4474,6 +4505,43 @@ mod tests {
+         assert_eq!(worker_limits(32, Some(128), Some(12), Some(8)), (12, 12));
+     }
+ 
++    #[test]
++    fn msi_cost_hints_preserve_requested_priority_and_all_jobs() {
++        let make = |score| {
++            let mut p = Pending::new(Vec::new(), None);
++            p.preload_tier.store(TIER_DRAWN, Ordering::Relaxed);
++            p.preload_score = score;
++            Arc::new(p)
++        };
++        let ordinary = make(0);
++        let costly = make(90);
++        let requested = make(40);
++        let mut queue = Queue::new();
++        queue.push(&ordinary, QUEUED);
++        queue.push(&requested, QUEUED);
++        queue.push(&costly, QUEUED);
++        queue.push(&requested, REQUESTED);
++        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &requested));
++        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &costly));
++        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &ordinary));
++        assert!(queue.pop(0).is_none());
++    }
++
++    #[test]
++    fn msi_cost_hints_do_not_overtake_compute() {
++        let mut drawn = Pending::new(Vec::new(), None);
++        drawn.preload_tier.store(TIER_DRAWN, Ordering::Relaxed);
++        drawn.preload_score = u64::MAX;
++        let drawn = Arc::new(drawn);
++        let compute = Arc::new(Pending::new(vec![test_shader("compute", "abcd")], None));
++        let mut queue = Queue::new();
++        queue.push(&drawn, QUEUED);
++        queue.push(&compute, QUEUED);
++        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &compute));
++        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &drawn));
++        assert!(queue.pop(0).is_none());
++    }
++
+     const GIB: u64 = 1 << 30;
+ 
+     #[test]
+diff --git a/crates/larp-gpu/src/pipeline/msi_priority.rs b/crates/larp-gpu/src/pipeline/msi_priority.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..701ff20006244d3670e8b0798725c5b9e40618dc
+--- /dev/null
++++ b/crates/larp-gpu/src/pipeline/msi_priority.rs
+@@ -0,0 +1,201 @@
++//! Bounded, optional startup priority hints. They never change pipeline keys or memory admission.
++use std::collections::{BTreeMap, VecDeque};
++use std::io::Read;
++use std::path::Path;
++
++const MAX_BYTES: usize = 64 * 1024;
++const MAX_ENTRIES: usize = 256;
++pub(super) const FILE: &str = "msi-pipeline-priority.txt";
++
++#[derive(Default)]
++pub(super) struct Priorities(BTreeMap<u128, u64>);
++
++impl Priorities {
++    pub(super) fn len(&self) -> usize { self.0.len() }
++
++    pub(super) fn load(dir: Option<&Path>) -> Self {
++        let Some(dir) = dir else { return Self::default() };
++        let Ok(file) = std::fs::File::open(dir.join(FILE)) else { return Self::default() };
++        let mut bytes = Vec::new();
++        if file.take(MAX_BYTES as u64 + 1).read_to_end(&mut bytes).is_err() {
++            return Self::default();
++        }
++        Self::parse(&bytes)
++    }
++
++    fn parse(bytes: &[u8]) -> Self {
++        if bytes.len() > MAX_BYTES { return Self::default(); }
++        let Ok(text) = std::str::from_utf8(bytes) else { return Self::default() };
++        let mut scores = BTreeMap::<u128, u64>::new();
++        for line in text.lines() {
++            let mut fields = line.split_whitespace();
++            let (Some(key), Some(cost), None) = (fields.next(), fields.next(), fields.next()) else { continue };
++            if key.len() != 32 || !key.bytes().all(|b| b.is_ascii_hexdigit()) { continue; }
++            let (Ok(key), Ok(cost)) = (u128::from_str_radix(key, 16), cost.parse::<u64>()) else { continue };
++            if cost != 0 { scores.entry(key).and_modify(|old| *old = (*old).max(cost)).or_insert(cost); }
++        }
++        let mut scores: Vec<_> = scores.into_iter().collect();
++        scores.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
++        Self(scores.into_iter().take(MAX_ENTRIES).collect())
++    }
++
++    pub(super) fn score(&self, key: &str) -> u64 {
++        u128::from_str_radix(key, 16).ok().and_then(|k| self.0.get(&k).copied()).unwrap_or(0)
++    }
++}
++
++pub(super) fn insertion_index<T>(lane: &VecDeque<T>, score: u64, get: impl Fn(&T) -> u64) -> usize {
++    if score == 0 { return lane.len(); }
++    // Only sorted inserts and order-preserving removals touch this lane.
++    lane.partition_point(|other| get(other) >= score)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn costly_known_pipelines_precede_ordinary_preloads_with_stable_ties() {
++        let lane = VecDeque::from([90, 40, 40, 0, 0]);
++        assert_eq!(insertion_index(&lane, 100, |s| *s), 0);
++        assert_eq!(insertion_index(&lane, 40, |s| *s), 3);
++        assert_eq!(insertion_index(&lane, 0, |s| *s), 5);
++        assert_eq!(insertion_index(&lane, 5, |s| *s), 3);
++    }
++
++    #[test]
++    fn msi_wrapped_lane_matches_linear_search() {
++        let mut q = VecDeque::with_capacity(32);
++        q.extend((0..32).rev());
++        q.drain(..19);
++        q.extend([0; 17]);
++        for score in 0..36 {
++            let old = q.iter().position(|&v| v < score).unwrap_or(q.len());
++            assert_eq!(insertion_index(&q, score, |v| *v), old);
++        }
++    }
++
++    #[test]
++    fn hints_are_bounded_and_duplicates_keep_largest_cost() {
++        let mut input = String::new();
++        for i in 1..=300u128 { input.push_str(&format!("{i:032x} {i}\n")); }
++        input.push_str(&format!("{:032x} 9999\n", 1));
++        input.push_str("invalid 999999\n00000000000000000000000000000000 0\n");
++        let hints = Priorities::parse(input.as_bytes());
++        assert_eq!(hints.0.len(), MAX_ENTRIES);
++        assert_eq!(hints.score(&format!("{:032x}", 1)), 9999);
++        assert_eq!(hints.score(&format!("{:032x}", 2)), 0);
++        assert_eq!(hints.score(&format!("{:032x}", 300)), 300);
++        assert_eq!(hints.score("not-a-key"), 0);
++    }
++
++    #[test]
++    fn oversized_or_invalid_files_cannot_change_priority() {
++        assert!(Priorities::parse(&vec![b'a'; MAX_BYTES + 1]).0.is_empty());
++        assert!(Priorities::parse(&[0xff]).0.is_empty());
++        assert!(Priorities::load(None).0.is_empty());
++    }
++
++    #[test]
++    fn rank_does_not_drop_or_duplicate_any_job() {
++        let mut lane = VecDeque::new();
++        for score in [0, 40, 0, 90, 40] {
++            let at = insertion_index(&lane, score, |s| *s);
++            lane.insert(at, score);
++        }
++        assert_eq!(lane, VecDeque::from([90, 40, 40, 0, 0]));
++    }
++}
++
++#[cfg(test)]
++mod msi_history_tests {
++    use super::*;
++    const LINE: &str = "pipeline: stall on draw/dispatch ms=57 made_here=true key=c3d4af3b94568402125952496aa9eb74 prior_draw=true tier=1 warmed=true\n";
++    fn value(log: &str) -> u64 {
++        Priorities::default().learn_v1(log.as_bytes()).score("c3d4af3b94568402125952496aa9eb74")
++    }
++    #[test]
++    fn repeat_and_recent_are_stronger() {
++        assert!(value(LINE) >= 57000);
++        assert!(value(&LINE.repeat(2)) > value(LINE));
++        assert!(value(&format!("{LINE}[launcher] Play finished\n[launcher] Play finished\n")) < value(LINE));
++    }
++    #[test]
++    fn rejects_bad_or_irrelevant() {
++        for bad in ["warmed=true","tier=1","prior_draw=true","ms=57","pipeline: stall","key="] {
++            assert_eq!(value(&LINE.replace(bad,"bad")),0);
++        }
++        assert_eq!(value(&LINE.replace("57 ","49 ")),0);
++        assert_eq!(value(LINE.trim()),0);
++        assert_eq!(Priorities::default().learn_v1(&[255,10]).len(),0);
++    }
++    #[test]
++    fn bounded_and_retains_seed() {
++        let seed = Priorities::parse(b"ffffffffffffffffffffffffffffffff 777777");
++        let log:String = (0..400).map(|i| LINE.replace("c3d4af3b94568402125952496aa9eb74",&format!("{i:032x}"))).collect();
++        let p = seed.learn_v1(log.as_bytes());
++        assert_eq!(p.len(),MAX_ENTRIES);
++        assert_eq!(p.score("ffffffffffffffffffffffffffffffff"),777777);
++    }
++}
++
++// V1 evidence format: reuse the launcher's persisted events. Never write from a draw
++// worker. Read just the bounded tail once, accepting only complete records.
++impl Priorities {
++    pub(super) fn with_history(self, path: &Path) -> Self {
++        use std::io::{Seek, SeekFrom};
++        let read = || -> std::io::Result<Vec<u8>> {
++            let mut f = std::fs::File::open(path)?;
++            let end = f.metadata()?.len();
++            let start = end.saturating_sub(4 * 1024 * 1024);
++            f.seek(SeekFrom::Start(start))?;
++            let mut bytes = Vec::new();
++            f.take(end - start).read_to_end(&mut bytes)?;
++            if start > 0 {
++                let n = bytes.iter().position(|b| *b == b'\n').map_or(bytes.len(), |i| i+1);
++                bytes.drain(..n);
++            }
++            Ok(bytes)
++        };
++        match read() {
++            Ok(bytes) => self.learn_v1(&bytes),
++            Err(_) => self,
++        }
++    }
++
++    fn learn_v1(mut self, bytes: &[u8]) -> Self {
++        let mut sessions = 0usize;
++        let mut stats = BTreeMap::<u128,(u64,u64)>::new();
++        for raw in bytes.rsplit(|c| *c == b'\n').skip(1) {
++            if raw.len() > 2048 { continue; }
++            let Ok(line) = std::str::from_utf8(raw) else { continue };
++            if line.trim_end() == "[launcher] Play finished" {
++                sessions += 1;
++                if sessions > 8 { break; }
++            }
++            let Some((_, fields)) = line.split_once("pipeline: stall on draw/dispatch ") else { continue };
++            let has = |value| fields.split_ascii_whitespace().any(|s| s == value);
++            if !has("tier=1") || !has("prior_draw=true") || !has("warmed=true") { continue; }
++            let get = |tag: &str| fields.split_ascii_whitespace().find_map(|s| s.strip_prefix(tag));
++            let Some(key) = get("key=") else { continue };
++            if key.len()!=32 || !key.bytes().all(|c| c.is_ascii_hexdigit()) { continue; }
++            let Ok(key) = u128::from_str_radix(key,16) else { continue };
++            let Some(ms @ 50..=10000) = get("ms=").and_then(|v| v.parse::<u64>().ok()) else { continue };
++            if stats.len() >= 1024 && !stats.contains_key(&key) { continue; }
++            // Same microsecond scale as the original hints. Decay older sessions,
++            // cap outliers and use a bounded bonus for repeated stalls.
++            let cost = ms.min(1000)*1000*4/(4+sessions.saturating_sub(1) as u64);
++            let (peak,total) = stats.entry(key).or_default();
++            *peak = (*peak).max(cost);
++            *total = (*total + cost).min(4_000_000);
++        }
++        for (key,(peak,total)) in stats {
++            let score = peak + (total - peak)/2;
++            let old = self.0.entry(key).or_default();
++            *old = (*old).max(score);
++        }
++        let mut ranked: Vec<_> = self.0.into_iter().collect();
++        ranked.sort_unstable_by_key(|&(key,cost)| (std::cmp::Reverse(cost),key));
++        Self(ranked.into_iter().take(MAX_ENTRIES).collect())
++    }
++}
+diff --git a/crates/larp-hle/src/settings/menu.rs b/crates/larp-hle/src/settings/menu.rs
+index 17abe62a1275be0e13726b69a074b7f805e1c24d..090f32c297ba23783a9b62f26e2311f125a5f378 100644
+--- a/crates/larp-hle/src/settings/menu.rs
++++ b/crates/larp-hle/src/settings/menu.rs
+@@ -1,6 +1,7 @@
+ //! F10 owns input until the closing press has been handed back to GameInput.
+ //! Keyboard, pad and pointer all operate on the same selected catalog item.
+ 
++mod es_msi;
+ mod catalog;
+ mod change;
+ mod controls;
+diff --git a/crates/larp-hle/src/settings/menu/es_msi.rs b/crates/larp-hle/src/settings/menu/es_msi.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..534061095671b61c4c41af6282e8c1120eac2ae4
+--- /dev/null
++++ b/crates/larp-hle/src/settings/menu/es_msi.rs
+@@ -0,0 +1,676 @@
++//! Traducción local de la vista. Las claves y los valores persistidos quedan intactos.
++use larp_overlay::settings::{Control, Row, SettingsView};
++
++fn translate(value: &mut String) {
++    let translated = match value.as_str() {
++        "(unbound)" => "Sin asignar",
++        "A steady lower limit can feel smoother than a higher frame rate that jumps around." => "Un límite estable puede verse más fluido que una tasa alta con caídas.",
++        "Accessory texture limit" => "Texturas de accesorios",
++        "Active" => "Activo",
++        "Adds frames for smoother motion. Needs DLSS, FSR or XeSS upscaling. It adds input delay, so turn it on when the game already runs at 40 FPS or more." => "Añade cuadros y aumenta la latencia. Requiere DLSS, FSR o XeSS. Se recomienda partir de 40 FPS.",
++        "Adjusts the level of detail the game chooses for vehicles." => "Ajusta el detalle elegido para vehículos.",
++        "Advanced" => "Avanzado",
++        "After a restart" => "Tras reiniciar",
++        "Aim" => "Apuntar",
++        "Aim and speed vignette" => "Viñeta al apuntar y a alta velocidad",
++        "Aim from vehicle" => "Apuntar desde un vehículo",
++        "Aim sensitivity" => "Sensibilidad de apuntado 1:1",
++        "Aircraft" => "Aeronaves",
++        "Aircraft bumper yaw" => "Giro con botones superiores",
++        "Aircraft fire override" => "Disparo en vuelo",
++        "Aircraft roll left" => "Alabeo a la izquierda",
++        "Aircraft roll right" => "Alabeo a la derecha",
++        "Aircraft tenkeyless" => "Vuelo sin teclado numérico",
++        "Also accelerates with keyboard vehicle controls." => "También acelera con los controles de conducción por teclado.",
++        "Also accelerates with keyboard vehicle controls. Click the key, then press the new one. Esc cancels." => "También acelera con los controles de conducción por teclado. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Also brakes with keyboard vehicle controls." => "También frena al conducir con teclado.",
++        "Also brakes with keyboard vehicle controls. Click the key, then press the new one. Esc cancels." => "También frena al conducir con teclado. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Also changes items inside the weapon wheel. Requires Extra PC keys." => "También cambia objetos en la rueda de armas. Requiere teclas extra de PC.",
++        "Also fires from a car." => "También dispara desde un vehículo.",
++        "Also fires from a car. Click the key, then press the new one. Esc cancels." => "También dispara desde un vehículo. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Also moves left in menus." => "También mueve a la izquierda en los menús.",
++        "Also moves left in menus. Click the key, then press the new one. Esc cancels." => "También mueve a la izquierda en los menús. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Also steers." => "También gira el vehículo.",
++        "Also steers. Click the key, then press the new one. Esc cancels." => "También gira el vehículo. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Alt+Enter switches between them while you play." => "Alterna con Alt+Enter durante la partida.",
++        "Always" => "Siempre",
++        "Applies" => "Se aplica",
++        "Asynchronous compute" => "Cómputo asíncrono",
++        "Auto (none)" => "Auto (ninguno)",
++        "Auto warns you when VRAM, memory or shader compilation lowers your FPS. Always shows what is holding your FPS back at the top of the screen." => "Automático avisa si faltan recursos o se compilan sombreadores. Siempre muestra arriba qué limita los FPS.",
++        "Auto-sprint" => "Carrera automática",
++        "Balanced" => "Equilibrado",
++        "Below 100% also lowers the top turn speed." => "Ajusta el stick derecho. Por debajo del 100 % limita la velocidad de giro.",
++        "Below 100% also reduces movement speed and steering at full tilt." => "Por debajo del 100 % también se reducen la velocidad y el giro máximos.",
++        "Bind both directions to replace the shared movement axis while piloting." => "Asigna los dos sentidos para sustituir el eje compartido en vuelo.",
++        "Bind both directions to replace the shared movement axis while piloting. Click the key, then press the new one. Esc cancels." => "Asigna los dos sentidos para sustituir el eje compartido en vuelo. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Binding cleared." => "Asignación eliminada.",
++        "Black level" => "Nivel de negro HDR",
++        "Blends the neural picture with the game's own picture in linear light. Lower values keep more of the original lighting." => "Mezcla la imagen neuronal con la original en luz lineal. Los valores bajos conservan más iluminación original.",
++        "Blurs fast movement." => "Desenfoca el movimiento rápido.",
++        "Blurs whatever is outside the camera's focus, mostly in cutscenes." => "Desenfoca lo que queda fuera de foco, sobre todo en escenas de video.",
++        "Boost" => "Refuerzo",
++        "Borderless" => "Sin bordes",
++        "Bottom left" => "Abajo a la izquierda",
++        "Bottom right" => "Abajo a la derecha",
++        "Brightness and HDR" => "Brillo y HDR",
++        "Brightness of the HUD, the menus and these overlays." => "Brillo de la interfaz, los menús y los paneles.",
++        "Brings back missing rain in free roam. Missions and cutscenes keep their own rain." => "Recupera la lluvia al explorar. Las misiones y escenas conservan su lluvia.",
++        "Building texture distance" => "Texturas de edificios",
++        "Button icons" => "Iconos de botones",
++        "CPU is the limit" => "La CPU limita los FPS",
++        "Camera" => "Cámara",
++        "Camera auto-center" => "Centrar cámara",
++        "Cancel" => "Cancelar",
++        "Change" => "Cambiar",
++        "Character texture limit" => "Texturas de personajes",
++        "Choose which corner of the screen shows the performance overlay." => "Elige la esquina del panel de rendimiento.",
++        "Cinematic" => "Cinematográfico",
++        "Classic PC flight layout. Xbox LB/RB or DualSense L1/R1 yaw. Hold X or Square for the weapon wheel. A or Cross fires and confirms. Controller remapping requires Extra PC keys." => "LB/RB o L1/R1 giran la aeronave. Mantén X o cuadrado para armas. A o cruz dispara y confirma. Requiere teclas extra de PC.",
++        "Clear" => "Borrar",
++        "Click" => "Clic",
++        "Click the key, then press the new one. Esc cancels." => "Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Close" => "Cerrar",
++        "Close background apps" => "Cierra aplicaciones en segundo plano",
++        "Close background apps. Lower graphics won't help" => "Cierra aplicaciones en segundo plano",
++        "Colour filter" => "Filtro de color",
++        "Combat" => "Combate",
++        "Console settings that were never tested on PC. Some do nothing, and some can break the picture." => "Ajustes de consola sin probar en PC. Algunos no tienen efecto y otros pueden dañar la imagen.",
++        "Controller" => "Mando",
++        "Controls" => "Controles",
++        "Could not save settings.ini. Check file access and try again." => "No se pudo guardar settings.ini. Revisa los permisos.",
++        "Could not save the change to bindings.ini." => "No se pudo guardar bindings.ini.",
++        "Crouch" => "Agacharse",
++        "Cycle the performance overlay between Off, Simple and Full. Choose Off to disable the shortcut." => "Alterna entre el panel oculto, la vista simple y la completa. Selecciona Desactivado para deshabilitar el atajo.",
++        "D-pad left" => "Cruceta izquierda",
++        "DLSS 5 lighting for RTX GPUs. Needs Windows and an upscaler. Uses a lot of GPU power and VRAM. Download the runtimes on the launcher's System page first." => "Iluminación DLSS 5 para RTX. Requiere Windows, reescalado y los componentes de Sistema del lanzador. Alto consumo de GPU y VRAM.",
++        "DLSS works on RTX 40 and 50. On RTX 20 and 30 it needs Unlock frame generation or DLSS INT8 in the launcher. FSR and XeSS give 2x on NVIDIA and AMD GPUs. XeSS applies after a restart." => "DLSS funciona en RTX 40 y 50. En 20 y 30 requiere opciones adicionales del lanzador. FSR y XeSS permiten 2x en NVIDIA y AMD. XeSS requiere reiniciar.",
++        "Damage models" => "Modelos de daños",
++        "Dark screen edges" => "Bordes oscuros de la pantalla",
++        "Darkens the borders of the picture. If the edges look blocky with this off, turn it back on." => "Oscurece los bordes. Actívalo si notas bloques en las esquinas.",
++        "Darkens the corners of the screen." => "Oscurece las esquinas de la pantalla.",
++        "Darkens the corners while you aim or drive fast." => "Oscurece las esquinas al apuntar o conducir a alta velocidad.",
++        "Decals" => "Marcas",
++        "Decoration texture resolution" => "Resolución de las texturas decorativas",
++        "Default" => "Por defecto",
++        "Defaults" => "Valores iniciales",
++        "Delete" => "Supr",
++        "Depth of field" => "Profundidad de campo",
++        "Desired frame rate" => "FPS objetivo",
++        "Detail" => "Detalle",
++        "Detail strength on character skin: Auto follows the model default, or set 0% to 100% live without recreating the model." => "Detalle de la piel. Automático usa el valor del modelo. Ajustable del 0 al 100 % en vivo.",
++        "Detailed model texture distance" => "Modelos detallados",
++        "Display" => "Pantalla",
++        "Display mode" => "Modo de ventana",
++        "Distant model textures" => "Texturas lejanas",
++        "Distant stand-ins" => "Sustitutos lejanos",
++        "Dive" => "Bucear",
++        "Dive underwater" => "Sumergirse",
++        "Divides tree surfaces into smaller shapes for finer detail." => "Subdivide los árboles para aumentar su detalle.",
++        "Draw distance" => "Escala de distancia de dibujado",
++        "Driving" => "Conducción",
++        "Effects" => "Efectos",
++        "Engine graphics preset" => "Perfil gráfico del motor",
++        "Engine overrides" => "Ajustes del motor sin probar",
++        "Engine sharpening" => "Nitidez del motor",
++        "Engine texture quality" => "Calidad de texturas del motor",
++        "Enter / Exit vehicle" => "Entrar / Salir del vehículo",
++        "Environment" => "Entorno",
++        "Experimental. Shifts each frame to your latest aim. Needs an RTX GPU and an upscaler. Works with DLSS frame generation or with frame generation off." => "Experimental. Ajusta la imagen a tu última dirección de apuntado. Requiere RTX y reescalado. Compatible con generación DLSS o sin generación.",
++        "Extra PC keys" => "Teclas adicionales de PC",
++        "Extra passes cost GPU time and VRAM. Cards with 8 GB or low available memory run at 1x even when you choose 2x or 3x." => "Las pasadas adicionales consumen GPU y VRAM. Con 8 GB o poca memoria libre se usa 1x aunque elijas 2x o 3x.",
++        "Extra tree geometry" => "Geometría extra de árboles",
++        "F10 has no higher frame rate limit" => "Límite máximo de F10",
++        "Far model textures, level 1" => "Modelos lejanos, nivel 1",
++        "Far model textures, level 2" => "Modelos lejanos, nivel 2",
++        "Far model textures, level 3" => "Modelos lejanos, nivel 3",
++        "Far model textures, level 4" => "Modelos lejanos, nivel 4",
++        "Fewer moving and parked vehicles take load off the CPU in busy areas." => "Menos vehículos en movimiento y estacionados reducen la carga de CPU.",
++        "Fewer pedestrians take load off the CPU in busy areas." => "Menos peatones reducen el trabajo de la CPU en zonas concurridas.",
++        "Fine surface detail and micro-contrast added by DLSS 5. Lower values reduce sharpening without lowering resolution." => "Detalle fino y microcontraste de DLSS 5. Reducirlo suaviza la imagen sin cambiar la resolución.",
++        "Fire" => "Disparar",
++        "Fires while piloting independently of the yaw keys." => "Dispara al pilotar sin usar las teclas de giro.",
++        "Fires while piloting independently of the yaw keys. Click the key, then press the new one. Esc cancels." => "Dispara al pilotar sin usar las teclas de giro. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "First-person field of view" => "Campo de visión en primera persona",
++        "First-person view" => "Vista en primera persona",
++        "Focus" => "Concentración",
++        "Fog and light shafts" => "Niebla y haces de luz",
++        "Fog lighting" => "Luz en la niebla",
++        "For land vehicles with keyboard vehicle controls." => "Para vehículos terrestres con controles de teclado.",
++        "For land vehicles with keyboard vehicle controls. Click the key, then press the new one. Esc cancels." => "Para vehículos terrestres con controles de teclado. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Frame Warp reach" => "Alcance de Frame Warp",
++        "Frame generation" => "Generación de fotogramas",
++        "Frame generation does not support this game build." => "Esta versión del juego no admite generación de cuadros.",
++        "Frame generation is not running." => "La generación de cuadros está inactiva.",
++        "Frame generation type" => "Generador de fotogramas",
++        "Frame rate limit" => "Límite de FPS",
++        "Full" => "Completo",
++        "Fur" => "Pelaje",
++        "GPU is the limit" => "La GPU limita los FPS",
++        "Game" => "Juego",
++        "Generating now" => "Generando ahora",
++        "Global illumination" => "Iluminación global",
++        "Graphics" => "Gráficos",
++        "Grass distance" => "Distancia de la hierba",
++        "Grass shadows" => "Sombras de la hierba",
++        "HUD brightness" => "Brillo del HUD",
++        "Hair memory budget" => "Memoria asignada al cabello",
++        "Hair movement" => "Movimiento del cabello",
++        "Half" => "Mitad",
++        "Handbrake" => "Freno de mano",
++        "Headlights" => "Faros",
++        "Heat haze" => "Distorsión por calor",
++        "Height of the reflection on water, in pixels." => "Alto de los reflejos en el agua, en píxeles.",
++        "Hide" => "Ocultar",
++        "High" => "Alto",
++        "High-detail material distance" => "Materiales de detalle alto",
++        "High-detail vehicles" => "Vehículos con alto nivel de detalle",
++        "Higher values look darker." => "Los valores más altos oscurecen la imagen.",
++        "Highest texture quality allowed for people's accessories." => "Calidad máxima de accesorios personales.",
++        "Highest texture quality allowed for people." => "Calidad máxima de texturas de personas.",
++        "Highest texture quality allowed for vehicles." => "Calidad máxima de texturas de vehículos.",
++        "Highest texture quality allowed for weapons." => "Calidad máxima de texturas de armas.",
++        "Hold" => "Mantener",
++        "Hold A" => "Mantener A",
++        "Hold it and press the Jump / Climb key to change the camera." => "Mantén y pulsa Saltar / Trepar para cambiar de cámara.",
++        "Hold it and press the Jump / Climb key to change the camera. Click the key, then press the new one. Esc cancels." => "Mantén y pulsa Saltar / Trepar para cambiar de cámara. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Hold it, then pick with the mouse." => "Mantén y selecciona con el mouse.",
++        "Hold it, then pick with the mouse. Click the key, then press the new one. Esc cancels." => "Mantén y selecciona con el mouse. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Hold to move the right stick with the mouse." => "Mantén para mover la palanca derecha con el mouse.",
++        "Hold to move the right stick with the mouse. Click the key, then press the new one. Esc cancels." => "Mantén para mover la palanca derecha con el mouse. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Hold while moving to use the selected sprint input." => "Mantén al moverte para correr con el método elegido.",
++        "Hold while moving to use the selected sprint input. Click the key, then press the new one. Esc cancels." => "Mantén al moverte para correr con el método elegido. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Horn" => "Bocina",
++        "How far away building textures keep their detail." => "Distancia de detalle en edificios.",
++        "How far away grass keeps its detail." => "Distancia de detalle de la hierba.",
++        "How far away object textures keep their detail." => "Distancia de detalle en objetos.",
++        "How far away objects and grass keep their detail. Below 100%, the game also hides more small objects." => "Distancia de detalle de objetos y hierba. Por debajo del 100 % se ocultan objetos pequeños.",
++        "How far away objects keep their detail." => "Distancia de detalle de objetos.",
++        "How far away textures keep their detail on high-detail models without a parent model." => "Distancia de texturas de modelos detallados sin modelo superior.",
++        "How far away textures keep their detail on the first level of far models." => "Distancia de detalle de texturas del nivel 1.",
++        "How far away textures keep their detail on the fourth level of far models." => "Distancia de detalle de texturas del nivel 4.",
++        "How far away textures keep their detail on the second level of far models." => "Distancia de detalle de texturas del nivel 2.",
++        "How far away textures keep their detail on the third level of far models." => "Distancia de detalle de texturas del nivel 3.",
++        "How far away textures keep their detail." => "Distancia de detalle de texturas.",
++        "How far away textures on distant models keep their detail." => "Distancia de detalle de modelos lejanos.",
++        "How far away textures on high-detail materials keep their detail." => "Distancia de texturas en materiales de detalle alto.",
++        "How far away textures on high-detail models keep their detail." => "Distancia de texturas de modelos detallados.",
++        "How far away textures on low-detail materials keep their detail." => "Distancia de texturas en materiales de detalle bajo.",
++        "How far away textures on medium-detail materials keep their detail." => "Distancia de texturas en materiales de detalle medio.",
++        "How finely the game divides surfaces into smaller shapes." => "Subdivisión de las superficies.",
++        "How finely the game divides the water surface into shapes." => "Subdivisión geométrica del agua.",
++        "How many display refreshes each frame lasts. Only sets the frame rate when the game's limit is zero." => "Refrescos de pantalla por cuadro. Solo fija los FPS si el límite del juego es cero.",
++        "How many samples the game takes from the screen for reflections and shading where light is blocked." => "Muestras de pantalla para reflejos y sombreado en áreas ocluidas.",
++        "How many textures can switch to a higher level of detail in one frame." => "Cantidad de texturas que pueden aumentar su detalle en un cuadro.",
++        "How many vehicles can appear in high detail at once." => "Máximo de vehículos detallados simultáneos.",
++        "How much GPU memory the game sets aside for hair." => "Memoria de GPU reservada para el cabello.",
++        "How strong the blur is." => "Intensidad del desenfoque.",
++        "How the optional Auto-sprint key works while you move. Match your controller layout in the game." => "Modo de carrera automática al moverte. Debe coincidir con el esquema del mando.",
++        "How wide the view is, measured horizontally at 16:9. Zoom still works." => "Ángulo horizontal en 16:9. El zoom sigue disponible.",
++        "Image quality" => "Calidad de imagen",
++        "Interact" => "Interactuar",
++        "Invert Y axis" => "Invertir eje Y",
++        "Jump / Climb" => "Saltar / Trepar",
++        "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay." => "Mantiene los fotogramas espaciados de forma uniforme cuando el juego va por debajo del límite de FPS. Puede aumentar un poco el retraso de entrada.",
++        "Keeps on-foot controls in step with the controller layout chosen in the game." => "Usa el esquema de mando del juego a pie.",
++        "Key binding" => "Asignación de tecla",
++        "Key bindings" => "Teclas",
++        "Key bound." => "Tecla asignada.",
++        "Keyboard" => "Teclado",
++        "Keyboard and mouse controls are off." => "Teclado y mouse desactivados.",
++        "Keyboard vehicle controls" => "Conducción y vuelo con teclado según el asiento",
++        "Keys" => "Teclas",
++        "Landing gear" => "Tren de aterrizaje",
++        "Left stick response" => "Curva del stick izquierdo",
++        "Left stick sensitivity" => "Sensibilidad del stick izquierdo",
++        "Lens flare resolution" => "Resolución de destellos",
++        "Lets DLSS 5 automatically mask characters and foreground elements (default on). Updates live." => "DLSS 5 enmascara personajes y objetos cercanos en tiempo real. Activado de fábrica.",
++        "Lets objects cast long shadows." => "Permite sombras alargadas.",
++        "Lets particles cast shadows." => "Permite que las partículas proyecten sombras.",
++        "Lets see-through surfaces tint their shadows." => "Las superficies transparentes tiñen sus sombras.",
++        "Lets the GPU shade different parts of the picture at different levels of detail." => "Permite variar el detalle de sombreado por zona.",
++        "Lets the game send calculations to a separate GPU queue." => "Permite cálculos en otra cola de GPU.",
++        "Lets the game use separate queues for data transfers." => "Usa colas distintas para transferencias de datos.",
++        "Light through thin surfaces" => "Luz a través de superficies finas",
++        "Light under the skin" => "Luz bajo la piel",
++        "Lighting" => "Iluminación",
++        "Lighting and fog" => "Iluminación y niebla",
++        "Linear" => "Lineal",
++        "Local contrast and tone mapping strength applied by DLSS 5 (default 0%). Updates live without recreating the model." => "Contraste local y mapeo tonal de DLSS 5 en tiempo real. Valor inicial del 0 %.",
++        "Local light shadows" => "Sombras de luces locales",
++        "Long shadows" => "Sombras alargadas",
++        "Look behind" => "Mirar atrás",
++        "Low" => "Bajo",
++        "Low-detail material distance" => "Materiales de detalle bajo",
++        "Lower it for deeper blacks. Raise it if dark areas lose detail." => "Bájalo para negros profundos. Súbelo si las sombras pierden detalle.",
++        "Lower modes render fewer pixels for more FPS. Native renders at full resolution." => "Los modos inferiores usan menos píxeles para ganar FPS. El modo nativo usa la resolución completa.",
++        "Lower the nose. Bind both pitch directions to use them." => "Baja el morro. Asigna ambas direcciones de inclinación.",
++        "Lower the nose. Bind both pitch directions to use them. Click the key, then press the new one. Esc cancels." => "Baja el morro. Asigna ambas direcciones de inclinación. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Lower the texture quality or upscaling mode" => "Baja las texturas o el modo de reescalado",
++        "Lower the upscaling mode" => "Baja el modo de reescalado",
++        "Lower this first if you run out of VRAM. Each step down halves the resolution of streamed textures." => "Baja primero este ajuste si falta VRAM. Cada nivel reduce a la mitad la resolución de las texturas cargadas.",
++        "Lower values reduce GPU work and soften fine detail. Your display resolution stays the same." => "Reducir el valor alivia la GPU y suaviza los detalles sin cambiar la resolución de salida.",
++        "Lower values show more of the game behind the performance overlay, settings and notices. Text stays solid." => "Los valores bajos dejan ver más del juego. El texto permanece opaco.",
++        "Makes the game react faster to your input. Boost also keeps the GPU clock high, which uses more power." => "Reduce la latencia. El refuerzo mantiene alta la frecuencia de la GPU y consume más energía.",
++        "Map" => "Mapa",
++        "Match controller layout" => "Distribución automática del mando",
++        "Medium" => "Medio",
++        "Medium-detail material distance" => "Materiales de detalle medio",
++        "Menu" => "Menú",
++        "Minigames" => "Minijuegos",
++        "Mirrors" => "Espejos",
++        "Model variant: Auto lets the driver choose, A is the main model, and B is the lighter, faster model." => "Automático deja elegir al controlador. A es el modelo principal y B el más ligero y rápido.",
++        "Motion blur" => "Desenfoque de movimiento",
++        "Motion blur limit" => "Límite de desenfoque de movimiento",
++        "Motion blur strength" => "Escala de desenfoque de movimiento",
++        "Mouse" => "Ratón",
++        "Mouse and keyboard reset." => "Teclado y mouse restablecidos.",
++        "Mouse as right stick" => "Mouse como palanca derecha",
++        "Mouse speed in the weapon wheel and while the mouse moves the right stick." => "Velocidad del mouse en la rueda de armas y al mover la palanca derecha.",
++        "Move" => "Mover",
++        "Move backward" => "Retroceder",
++        "Move forward" => "Avanzar",
++        "Move left" => "Mover a la izquierda",
++        "Move right" => "Mover a la derecha",
++        "Moving the mouse up looks down." => "Al subir el mouse, la cámara mira hacia abajo.",
++        "NVIDIA only" => "Solo NVIDIA",
++        "Native" => "Nativa",
++        "Natural keeps the game's exposure and colours. Standard and cinematic add stronger contrast and shadow darkening." => "Natural conserva la exposición y los colores. Estándar y cine aumentan el contraste y oscurecen las sombras.",
++        "Negative values sharpen textures and positive values soften them." => "Los valores negativos aumentan la nitidez y los positivos suavizan.",
++        "Neural Rendering" => "Renderizado neuronal",
++        "Neural Rendering auto mask" => "Máscara automática de Neural Rendering",
++        "Neural Rendering detail" => "Detalle del renderizado neuronal",
++        "Neural Rendering local tone" => "Tono local de Neural Rendering",
++        "Neural Rendering passes" => "Pasadas de Renderizado Neural",
++        "Neural Rendering preset" => "Preajuste del renderizado neuronal",
++        "Neural Rendering resolution" => "Resolución del renderizado neuronal",
++        "Neural Rendering skin detail" => "Detalle de piel de Neural Rendering",
++        "Neural Rendering strength" => "Intensidad del renderizado neuronal",
++        "Neural Rendering style" => "Estilo del renderizado neuronal",
++        "Next start" => "Al reiniciar",
++        "Next tab" => "Pestaña sig.",
++        "No part of the game is known to read this extra sharpening strength." => "Se desconoce si el juego aplica esta nitidez adicional.",
++        "No part of the game is known to read this graphics preset number." => "Se desconoce si el juego aplica este perfil.",
++        "No part of the game is known to read this second frame rate setting." => "Se desconoce si el juego usa este segundo límite de FPS.",
++        "No part of the game is known to read this texture quality setting." => "No se conoce ningún efecto de este ajuste de texturas en el juego.",
++        "None" => "Ninguno",
++        "Not in this session" => "Fuera de sesión",
++        "Not installed" => "Sin instalar",
++        "Not running" => "Inactivo",
++        "Now" => "Ahora",
++        "Now, the picture resets once" => "Ahora, se reinicia la imagen una vez",
++        "Object distance" => "Distancia de los objetos",
++        "Object texture distance" => "Texturas de objetos",
++        "Objects smaller than this are hidden, so lower values keep more objects visible." => "Oculta objetos más pequeños. Baja el valor para ver más objetos.",
++        "Off" => "Desactivado",
++        "On" => "Activado",
++        "On RTX 40, 3x and 4x need Unlock frame generation in the launcher and a restart." => "En RTX 40, 3x y 4x requieren habilitar la opción del lanzador y reiniciar.",
++        "On foot" => "A pie",
++        "On-screen reflections on water" => "Reflejos del agua en pantalla",
++        "On-screen sun shadows" => "Sombras solares en pantalla",
++        "Overall brightness in HDR." => "Brillo general en HDR.",
++        "Overlay opacity" => "Opacidad de paneles",
++        "Overlays" => "Superposiciones",
++        "PC-style controls for driving and flying. Press F5 to temporarily use on-foot controls." => "Controles de PC para conducir y volar. F5 activa temporalmente los controles a pie.",
++        "Page Down" => "Av Pág",
++        "Page Up" => "Re Pág",
++        "Particle shadows" => "Sombras de partículas",
++        "Particles" => "Partículas",
++        "Pause menu" => "Menú de pausa",
++        "Peak brightness" => "Brillo máximo HDR",
++        "Pedestrian density" => "Densidad de peatones",
++        "Performance" => "Rendimiento",
++        "Performance alerts" => "Alertas de rendimiento",
++        "Performance overlay key" => "Tecla del panel de rendimiento",
++        "Performance overlay position" => "Posición del panel",
++        "Performance overlay size" => "Tamaño de la superposición de rendimiento",
++        "Phone" => "Teléfono",
++        "Phone and menus" => "Teléfono y menús",
++        "Picture brightness" => "Brillo de la imagen",
++        "Pitch back" => "Inclinar hacia atrás",
++        "Pitch forward" => "Inclinar hacia delante",
++        "Preparing shaders" => "Preparando sombreadores",
++        "Press a key" => "Pulsa una tecla",
++        "Press a key or Mouse1 to Mouse5." => "Pulsa una tecla o un botón del mouse del 1 al 5.",
++        "Press again to reset" => "Pulsa otra vez para restaurar",
++        "Press both sticks at once with one key." => "Pulsa ambas palancas con una tecla.",
++        "Press both sticks at once with one key. Click the key, then press the new one. Esc cancels." => "Pulsa ambas palancas con una tecla. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Print Screen" => "Impr Pant",
++        "Quadratic" => "Cuadrática",
++        "Quadratic gives finer control near the center of the stick." => "La curva cuadrática mejora la precisión en movimientos pequeños del stick.",
++        "Quality" => "Calidad",
++        "Quality of effects such as fog and shafts of light." => "Niebla y haces de luz.",
++        "Quality of light passing through leaves, cloth and other thin surfaces." => "Luz que atraviesa hojas, telas y otras superficies delgadas.",
++        "Quality of light scattered just below surfaces such as skin." => "Dispersión de luz bajo superficies como la piel.",
++        "Quality of light that bounces off surfaces." => "Luz que rebota en las superficies.",
++        "Quality of lighting and other effects that change with the time of day." => "Iluminación y efectos que varían con la hora.",
++        "Quality of markings applied to surfaces." => "Calidad de las marcas sobre superficies.",
++        "Quality of particles such as smoke, sparks and dust." => "Calidad del humo, las chispas y el polvo.",
++        "Quality of ray-traced shadows cast by nearby lights." => "Sombras de luces cercanas con trazado de rayos.",
++        "Quality of ray-traced shadows cast by the sun." => "Sombras solares con trazado de rayos.",
++        "Quality of reflections in mirrors." => "Reflejos en espejos.",
++        "Quality of reflections." => "Calidad de los reflejos.",
++        "Quality of shadows calculated from the height of the terrain." => "Sombras según la altura del terreno.",
++        "Quality of shadows cast by grass." => "Sombras de la hierba.",
++        "Quality of shadows cast by nearby lights." => "Sombras de luces cercanas.",
++        "Quality of shadows cast by see-through surfaces." => "Sombras de superficies transparentes.",
++        "Quality of sun shadows calculated from what is visible on screen." => "Sombras solares calculadas con la imagen visible.",
++        "Quality of surfaces that change shape, such as snow, mud and sand." => "Detalle de las superficies deformables.",
++        "Quality of texture loading as you move through the world." => "Calidad de la carga de texturas al desplazarte.",
++        "Quality of the depth effect that makes flat textures look uneven." => "Simula relieve en texturas planas.",
++        "Quality of the flat images that stand in for distant objects." => "Calidad de las imágenes planas que sustituyen objetos lejanos.",
++        "Quality of the fur the game draws." => "Detalle del pelaje.",
++        "Quality of the hair simulation." => "Calidad de la simulación del cabello.",
++        "Quality of the lighting in fog and other effects in the air." => "Iluminación de niebla y efectos atmosféricos.",
++        "Quality of the lighting in the scene." => "Calidad de la luz en la escena.",
++        "Quality of the lighting on water." => "Iluminación del agua.",
++        "Quality of the soft edges of shadows." => "Suavidad de los bordes de las sombras.",
++        "Quality of the structures the game uses to trace rays through the scene." => "Calidad de las estructuras usadas para trazar rayos.",
++        "Quality of the sun's shadows." => "Calidad de las sombras del sol.",
++        "Quality of the trees in the scene." => "Calidad de los árboles.",
++        "Quality of the water in the scene." => "Calidad del agua.",
++        "Quality of the water simulation." => "Calidad de la simulación del agua.",
++        "Quality of waves on the surface of the water." => "Calidad de las olas superficiales.",
++        "Quarter" => "Un cuarto",
++        "Quick navigation" => "Navegación rápida",
++        "Quick throw / Detonate" => "Lanzamiento rápido / Detonar",
++        "RCAS and NIS work with DLSS and FSR. CAS needs DLSS." => "RCAS y NIS funcionan con DLSS y FSR. CAS requiere DLSS.",
++        "Rain fix" => "Corrección de lluvia",
++        "Raise it for crisper detail. Too high adds bright halos around edges." => "Aumenta la nitidez. Un exceso crea halos claros.",
++        "Raise the frame rate limit in F10" => "Sube el límite de FPS en F10",
++        "Raise the nose. Bind both pitch directions to use them." => "Sube el morro. Asigna ambas direcciones de inclinación.",
++        "Raise the nose. Bind both pitch directions to use them. Click the key, then press the new one. Esc cancels." => "Sube el morro. Asigna ambas direcciones de inclinación. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Ray Reconstruction" => "Reconstrucción de rayos",
++        "Ray-traced distant lights" => "Luces lejanas con trazado de rayos",
++        "Ray-traced local shadows" => "Sombras locales con trazado de rayos",
++        "Ray-traced moving shadows" => "Sombras en movimiento con trazado de rayos",
++        "Ray-traced sun shadows" => "Sombras del sol con trazado de rayos",
++        "Ray-tracing detail" => "Detalle del trazado de rayos",
++        "Ready now" => "Disponible ahora",
++        "Rebind cancelled." => "Asignación cancelada.",
++        "Rebuilds a sharp image from fewer pixels. TAAU is the game's own upscaler. DLSS needs an RTX GPU." => "Reconstruye la imagen con menos píxeles. TAAU es el método del juego. DLSS requiere RTX.",
++        "Reduces the yellow cast in the picture. 0% leaves it unchanged; 100% gives the strongest correction." => "Reduce el tono amarillento de la imagen. El 0 % la deja sin cambios y el 100 % aplica la máxima corrección.",
++        "Reflection and shading samples" => "Muestras de reflejos y sombras",
++        "Reflections" => "Reflejos",
++        "Reload / Cancel" => "Recargar / Cancelar",
++        "Removes the resolution limit when tracing light through fog and similar effects." => "Quita el límite de resolución al trazar luz en la niebla.",
++        "Render resolution when upscaling is TAAU." => "Define la resolución de renderizado cuando el reescalado está desactivado.",
++        "Render scale" => "Escala de resolución",
++        "Rendering" => "Renderizado",
++        "Requires Extra PC keys." => "Requiere teclas extra de PC.",
++        "Requires Extra PC keys. Click the key, then press the new one. Esc cancels." => "Requiere teclas extra de PC. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Reset" => "Restaurar",
++        "Reset mouse and keyboard" => "Restablecer teclado y mouse",
++        "Resize the F10 menu and its text. The menu stays centered." => "Cambia el tamaño de F10 y su texto. El menú sigue centrado.",
++        "Resolution" => "Resolución",
++        "Resolution of decoration textures as a fraction of their full size." => "Fracción de la resolución original de texturas decorativas.",
++        "Resolution of lens flares as a fraction of the screen size." => "Tamaño relativo de los destellos respecto a la pantalla.",
++        "Restart required" => "Reinicia",
++        "Restores every mouse and keyboard setting and every key binding." => "Restaura los ajustes y todas las asignaciones de teclas.",
++        "Right stick down" => "Stick derecho abajo",
++        "Right stick left" => "Stick derecho a la izquierda",
++        "Right stick response" => "Curva del stick derecho",
++        "Right stick right" => "Stick derecho a la derecha",
++        "Right stick sensitivity" => "Sensibilidad del stick derecho",
++        "Right stick up" => "Stick derecho arriba",
++        "Runs" => "Pruebas",
++        "Screen" => "Pantalla",
++        "Scroll Lock" => "Bloq Despl",
++        "Scroll wheel switches weapons" => "Cambiar de arma con la rueda",
++        "See-through shadows" => "Sombras transparentes",
++        "Separate keys for actions that share one controller button, such as headlights, diving and quick throw." => "Separa acciones de un mismo botón, como luces, buceo y lanzamiento rápido.",
++        "Set this to your display's maximum brightness. Too high can turn highlights plain white." => "Usa el brillo máximo de tu pantalla. Un exceso quema las luces altas.",
++        "Settings menu size" => "Tamaño del menú",
++        "Shadows and ray tracing" => "Sombras y trazado de rayos",
++        "Shared GPU memory is low" => "Poca memoria compartida",
++        "Sharpening filter" => "Filtro de nitidez",
++        "Sharpness" => "Nitidez del reescalado",
++        "Shimmer above hot roads and engines." => "Añade una ondulación sobre las superficies calientes.",
++        "Shows damage to vehicles and objects." => "Muestra daños en vehículos y objetos.",
++        "Shows your character's view on foot and in vehicles. F7 switches views while you play. Requires game version 1.0.2.1." => "Vista del personaje a pie y en vehículos. Alterna con F7. Requiere la versión 1.0.2.1 del juego.",
++        "Size of the performance overlay. Large sizes shrink to fit your screen." => "Tamaño del panel de rendimiento. Se ajusta a la pantalla.",
++        "Small object cutoff" => "Umbral de objetos pequeños",
++        "Smooth frame pacing" => "Ritmo de cuadros uniforme",
++        "Smooth map edges" => "Bordes suaves del mapa",
++        "Smoothness and response" => "Fluidez y respuesta",
++        "Smooths jagged edges by blending several frames. Set to 0 to turn it off." => "Suaviza los bordes al combinar cuadros. Usa 0 para desactivar.",
++        "Snow, mud and sand" => "Nieve, barro y arena",
++        "Soft shadows" => "Sombras suaves",
++        "Special ability" => "Habilidad especial",
++        "Sprint" => "Carrera",
++        "Sprint / Confirm" => "Correr / Confirmar",
++        "Sprint input" => "Modo de carrera",
++        "Standalone model texture distance" => "Modelos independientes",
++        "Standard" => "Estándar",
++        "Stutters should ease when this finishes" => "Los tirones deberían disminuir al terminar",
++        "Sun shadows" => "Sombras del sol",
++        "Surface depth" => "Profundidad de superficies",
++        "Surface detail" => "Detalle de superficies",
++        "Surface waves" => "Oleaje",
++        "Switch shoulder" => "Cambiar de hombro",
++        "Sync interval" => "Intervalo de sincronización",
++        "System memory is low" => "Poca RAM",
++        "Tab" => "Pestaña",
++        "Take cover" => "Cubrirse",
++        "Takes priority over quick throw while flying." => "Tiene prioridad sobre el lanzamiento rápido en vuelo.",
++        "Takes priority over quick throw while flying. Click the key, then press the new one. Esc cancels." => "Tiene prioridad sobre el lanzamiento rápido en vuelo. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Tap" => "Tocar",
++        "Temporal anti-aliasing" => "Suavizado temporal de bordes",
++        "Terrain shadows" => "Sombras del terreno",
++        "Texture detail bias" => "Sesgo de detalle",
++        "Texture distance" => "Distancia de las texturas",
++        "Texture quality" => "Calidad de las texturas",
++        "Texture streaming" => "Carga de texturas",
++        "Texture upgrades per frame" => "Mejoras por cuadro",
++        "Textures and distance" => "Texturas y distancia de dibujado",
++        "The [ and ] keys also change this while you play." => "También puedes cambiarlo con las teclas [ y ].",
++        "The environment fixes this value." => "El entorno fija este valor.",
++        "The game sets this once when it starts. Change it in the launcher before you play." => "El juego fija la resolución al iniciar. Cámbiala antes en el lanzador.",
++        "The longest streak the blur can make." => "Longitud máxima de la estela.",
++        "The most Frame Warp can turn the view in one frame. Above 1.9° the screen edges can blur." => "Giro máximo de Frame Warp por cuadro. Por encima de 1,9° se pueden difuminar los bordes.",
++        "This action is unavailable." => "Acción no disponible.",
++        "This game build cannot apply this setting." => "Esta versión no admite el ajuste.",
++        "Time of day" => "Hora del día",
++        "Tinted shadows" => "Sombras teñidas",
++        "Top left" => "Arriba a la izquierda",
++        "Top right" => "Arriba a la derecha",
++        "Traffic density" => "Densidad del tráfico",
++        "Transfer queues" => "Colas de transferencia",
++        "Trees" => "Árboles",
++        "Turn left" => "Girar a la izquierda",
++        "Turn off Neural Rendering or lower the texture quality" => "Desactiva el renderizado neuronal o baja las texturas",
++        "Turn off Neural Rendering or lower the upscaling mode" => "Desactiva el renderizado neuronal o baja el reescalado",
++        "Turn off Ray Reconstruction or lower the texture quality" => "Desactiva la reconstrucción de rayos o baja las texturas",
++        "Turn on DLSS, FSR or XeSS upscaling, then restart the game." => "Activa DLSS, FSR o XeSS y reinicia el juego.",
++        "Turn on DLSS, FSR or XeSS upscaling. Frame generation needs it." => "Activa DLSS, FSR o XeSS para generar cuadros.",
++        "Turn on HDR in the Windows display settings first." => "Activa primero HDR en la configuración de pantalla de Windows.",
++        "Turn on frame generation or lower the upscaling mode" => "Activa la generación de cuadros o baja el reescalado",
++        "Turn on frame generation. Lower graphics won't help" => "Activa la generación de cuadros",
++        "Turn on upscaling" => "Activa el reescalado",
++        "Turn on upscaling or lower the texture quality" => "Activa el reescalado o baja las texturas",
++        "Turn on upscaling, then frame generation" => "Activa el reescalado y la generación de cuadros",
++        "Turn right" => "Girar a la derecha",
++        "Ultra performance" => "Rendimiento ultra",
++        "Ultra quality" => "Calidad ultra",
++        "Unavailable" => "No disponible",
++        "Uncapped fog resolution" => "Niebla sin límite",
++        "Upscaling" => "Reescalado",
++        "Upscaling mode" => "Modo de reescalado",
++        "Uses DLSS to clean up noise in ray-traced reflections and shadows. Uses more VRAM." => "DLSS reduce el ruido en reflejos y sombras por trazado de rayos. Consume más VRAM.",
++        "Uses multiple samples per pixel to smooth edges on the map." => "Usa varias muestras por píxel para suavizar el mapa.",
++        "Uses ray tracing for shadows cast by distant lights." => "Traza rayos para sombras de luces lejanas.",
++        "Uses ray tracing for shadows of moving objects." => "Traza rayos para sombras de objetos móviles.",
++        "Uses what is visible on screen to draw reflections on water." => "Usa la imagen visible para dibujar reflejos en el agua.",
++        "VRAM is full" => "VRAM llena",
++        "Variable-rate shading" => "Sombreado de tasa variable",
++        "Vehicle detail bias" => "Ajuste del nivel de detalle de los vehículos",
++        "Vehicle texture limit" => "Límite de texturas de vehículos",
++        "Vehicles" => "Vehículos",
++        "View" => "Vista",
++        "Vignette" => "Viñeta",
++        "Water" => "Agua",
++        "Water and reflections" => "Agua y reflejos",
++        "Water lighting" => "Luz en el agua",
++        "Water movement" => "Movimiento del agua",
++        "Water reflection height" => "Altura de los reflejos en el agua",
++        "Water reflection width" => "Anchura de los reflejos en el agua",
++        "Water surface detail" => "Detalle de la superficie del agua",
++        "Weapon texture limit" => "Límite de texturas de armas",
++        "Weapon wheel" => "Rueda de armas",
++        "Weapon wheel sensitivity" => "Sensibilidad de la rueda de armas",
++        "When the vehicle camera moves back behind you. Auto waits 1.5 seconds after you move the mouse. Once active, press F8 to switch modes." => "En automático la cámara vuelve detrás del vehículo tras 1,5 s sin mover el mouse. F8 cambia el modo.",
++        "Which button icons the game shows." => "Elige los iconos de botones del juego.",
++        "While aiming on foot. Requires Extra PC keys." => "Al apuntar a pie. Requiere teclas extra de PC.",
++        "While aiming on foot. Requires Extra PC keys. Click the key, then press the new one. Esc cancels." => "Al apuntar a pie. Requiere teclas extra de PC. Haz clic en la tecla y pulsa la nueva. Esc cancela.",
++        "Width of the reflection on water, in pixels." => "Ancho de los reflejos en el agua, en píxeles.",
++        "Windowed" => "En ventana",
++        "With Aircraft bumper yaw on, use keyboard look keys for pitch and roll (I/K and J/L by default)." => "Al usar los botones superiores para girar, controla inclinación y alabeo con I/K y J/L.",
++        "With upscaling on" => "Con reescalado",
++        "World, vehicles and people" => "Mundo, vehículos y personas",
++        "XeSS stays on until you restart the game. Auto then picks DLSS or FSR." => "XeSS sigue activo hasta reiniciar. Luego se elige DLSS o FSR.",
++        _ => {
++            if let Some((about, var)) = value.split_once(" The environment variable ") {
++                let mut base = about.to_owned();
++                translate(&mut base);
++                *value = format!("{base} La variable {} fija este valor.", var.trim_end_matches(" fixes this value."));
++            } else if let Some(text) = value.strip_prefix("This run: ") {
++                let mut part = text.to_owned();
++                translate(&mut part);
++                *value = format!("Sesión actual, {part}");
++            } else if value.contains(' ') {
++                for &(a,b) in PARTS {
++                    if value.contains(a) { *value = value.replace(a,b); }
++                }
++            }
++            return;
++        }
++    };
++    *value = translated.into();
++}
++
++const PARTS: &[(&str,&str)] = &[
++    ("XeSS stays on until you restart the game. Auto then picks DLSS or FSR.", "XeSS sigue activo hasta reiniciar. Luego se elige DLSS o FSR."),
++    ("XeSS stays on until you restart the game. Auto then picks DLSS or FSR.", "XeSS sigue activo hasta reiniciar. Luego se elige DLSS o FSR."),
++    ("XeSS stays on until you restart the game. Auto then picks DLSS or FSR.", "XeSS sigue activo hasta reiniciar. Luego se elige DLSS o FSR."),
++    ("XeSS stays on until you restart the game. Auto then picks DLSS or FSR.", "XeSS sigue activo hasta reiniciar. Luego se elige DLSS o FSR."),
++    ("Turn on DLSS, FSR or XeSS upscaling. Frame generation needs it.", "Activa DLSS, FSR o XeSS para generar cuadros."),
++    ("Turn on DLSS, FSR or XeSS upscaling. Frame generation needs it.", "Activa DLSS, FSR o XeSS para generar cuadros."),
++    ("Turn on DLSS, FSR or XeSS upscaling. Frame generation needs it.", "Activa DLSS, FSR o XeSS para generar cuadros."),
++    ("Turn on DLSS, FSR or XeSS upscaling. Frame generation needs it.", "Activa DLSS, FSR o XeSS para generar cuadros."),
++    ("On RTX 40, 3x and 4x need Unlock frame generation in the launcher and a restart.", "En RTX 40, 3x y 4x requieren habilitar la opción del lanzador y reiniciar."),
++    ("On RTX 40, 3x and 4x need Unlock frame generation in the launcher and a restart.", "En RTX 40, 3x y 4x requieren habilitar la opción del lanzador y reiniciar."),
++    ("On RTX 40, 3x and 4x need Unlock frame generation in the launcher and a restart.", "En RTX 40, 3x y 4x requieren habilitar la opción del lanzador y reiniciar."),
++    ("On RTX 40, 3x and 4x need Unlock frame generation in the launcher and a restart.", "En RTX 40, 3x y 4x requieren habilitar la opción del lanzador y reiniciar."),
++    ("Turn on DLSS, FSR or XeSS upscaling, then restart the game.", "Activa DLSS, FSR o XeSS y reinicia el juego."),
++    ("Turn on DLSS, FSR or XeSS upscaling, then restart the game.", "Activa DLSS, FSR o XeSS y reinicia el juego."),
++    ("Turn on DLSS, FSR or XeSS upscaling, then restart the game.", "Activa DLSS, FSR o XeSS y reinicia el juego."),
++    ("Turn on DLSS, FSR or XeSS upscaling, then restart the game.", "Activa DLSS, FSR o XeSS y reinicia el juego."),
++    ("Frame generation does not support this game build.", "Esta versión del juego no admite generación de cuadros."),
++    ("Frame generation does not support this game build.", "Esta versión del juego no admite generación de cuadros."),
++    ("Frame generation does not support this game build.", "Esta versión del juego no admite generación de cuadros."),
++    ("Frame generation does not support this game build.", "Esta versión del juego no admite generación de cuadros."),
++    (" Until then, DLSS keeps running.", " Hasta entonces sigue activo DLSS."),
++    (" Until then, FSR keeps running.", " Hasta entonces sigue activo FSR."),
++    (" Until then, XeSS keeps running.", " Hasta entonces sigue activo XeSS."),
++    (" Until then, DLSS INT8 keeps running.", " Hasta entonces sigue activo DLSS INT8."),
++    (" To use frame generation now, pick DLSS.", " Para generar cuadros ahora, elige DLSS."),
++    (" To use frame generation now, pick FSR.", " Para generar cuadros ahora, elige FSR."),
++    (" To use frame generation now, pick XeSS.", " Para generar cuadros ahora, elige XeSS."),
++    (" To use frame generation now, pick DLSS INT8.", " Para generar cuadros ahora, elige DLSS INT8."),
++    ("FSR supports up to 2x.", "FSR admite hasta 2x."),
++    ("FSR supports up to 3x.", "FSR admite hasta 3x."),
++    ("FSR supports up to 4x.", "FSR admite hasta 4x."),
++    ("FSR supports up to 5x.", "FSR admite hasta 5x."),
++    ("FSR supports up to 6x.", "FSR admite hasta 6x."),
++    ("XeSS supports up to 2x on this GPU.", "XeSS admite hasta 2x en esta GPU."),
++    ("XeSS supports up to 3x on this GPU.", "XeSS admite hasta 3x en esta GPU."),
++    ("XeSS supports up to 4x on this GPU.", "XeSS admite hasta 4x en esta GPU."),
++    ("XeSS supports up to 5x on this GPU.", "XeSS admite hasta 5x en esta GPU."),
++    ("XeSS supports up to 6x on this GPU.", "XeSS admite hasta 6x en esta GPU."),
++    ("DLSS INT8 supports up to 2x on this GPU.", "DLSS INT8 admite hasta 2x en esta GPU."),
++    ("DLSS INT8 supports up to 3x on this GPU.", "DLSS INT8 admite hasta 3x en esta GPU."),
++    ("DLSS INT8 supports up to 4x on this GPU.", "DLSS INT8 admite hasta 4x en esta GPU."),
++    ("DLSS INT8 supports up to 5x on this GPU.", "DLSS INT8 admite hasta 5x en esta GPU."),
++    ("DLSS INT8 supports up to 6x on this GPU.", "DLSS INT8 admite hasta 6x en esta GPU."),
++    ("DLSS supports up to 2x on this GPU and driver.", "DLSS admite hasta 2x con esta GPU y controlador."),
++    ("DLSS supports up to 3x on this GPU and driver.", "DLSS admite hasta 3x con esta GPU y controlador."),
++    ("DLSS supports up to 4x on this GPU and driver.", "DLSS admite hasta 4x con esta GPU y controlador."),
++    ("DLSS supports up to 5x on this GPU and driver.", "DLSS admite hasta 5x con esta GPU y controlador."),
++    ("DLSS supports up to 6x on this GPU and driver.", "DLSS admite hasta 6x con esta GPU y controlador."),
++    ("DLSS loads only when the game starts. Restart the game to use it.", "DLSS solo se carga al inicio. Reinicia el juego."),
++    ("FSR loads only when the game starts. Restart the game to use it.", "FSR solo se carga al inicio. Reinicia el juego."),
++    ("XeSS loads only when the game starts. Restart the game to use it.", "XeSS solo se carga al inicio. Reinicia el juego."),
++    ("DLSS INT8 loads only when the game starts. Restart the game to use it.", "DLSS INT8 solo se carga al inicio. Reinicia el juego."),
++    ("XeSS was chosen when the game started. Restart the game to use DLSS.", "Se eligió XeSS al inicio. Reinicia para usar DLSS."),
++    ("XeSS was chosen when the game started. Restart the game to use FSR.", "Se eligió XeSS al inicio. Reinicia para usar FSR."),
++    ("XeSS was chosen when the game started. Restart the game to use XeSS.", "Se eligió XeSS al inicio. Reinicia para usar XeSS."),
++    ("XeSS was chosen when the game started. Restart the game to use DLSS INT8.", "Se eligió XeSS al inicio. Reinicia para usar DLSS INT8."),
++    ("DLSS was not loaded when the game started. On RTX 20 and 30, turn on Unlock frame generation or DLSS INT8 in the launcher, then restart the game.", "DLSS no se cargó al inicio. Revisa las opciones de generación del lanzador y reinicia."),
++    ("FSR was not loaded when the game started. On RTX 20 and 30, turn on Unlock frame generation or DLSS INT8 in the launcher, then restart the game.", "FSR no se cargó al inicio. Revisa las opciones de generación del lanzador y reinicia."),
++    ("XeSS was not loaded when the game started. On RTX 20 and 30, turn on Unlock frame generation or DLSS INT8 in the launcher, then restart the game.", "XeSS no se cargó al inicio. Revisa las opciones de generación del lanzador y reinicia."),
++    ("DLSS INT8 was not loaded when the game started. On RTX 20 and 30, turn on Unlock frame generation or DLSS INT8 in the launcher, then restart the game.", "DLSS INT8 no se cargó al inicio. Revisa las opciones de generación del lanzador y reinicia."),
++    ("DLSS frame generation is not installed. Install it under System in the launcher, then restart the game.", "Falta la generación de DLSS. Instálala en Sistema y reinicia el juego."),
++    ("FSR frame generation is not installed. Install it under System in the launcher, then restart the game.", "Falta la generación de FSR. Instálala en Sistema y reinicia el juego."),
++    ("XeSS frame generation is not installed. Install it under System in the launcher, then restart the game.", "Falta la generación de XeSS. Instálala en Sistema y reinicia el juego."),
++    ("DLSS INT8 frame generation is not installed. Install it under System in the launcher, then restart the game.", "Falta la generación de DLSS INT8. Instálala en Sistema y reinicia el juego."),
++    ("DLSS needs an NVIDIA RTX GPU.", "DLSS requiere una GPU NVIDIA RTX."),
++    ("FSR needs an NVIDIA RTX GPU.", "FSR requiere una GPU NVIDIA RTX."),
++    ("XeSS needs an NVIDIA RTX GPU.", "XeSS requiere una GPU NVIDIA RTX."),
++    ("DLSS INT8 needs an NVIDIA RTX GPU.", "DLSS INT8 requiere una GPU NVIDIA RTX."),
++    ("DLSS stopped after repeated errors. Restart the game to try it again.", "DLSS se detuvo por errores. Reinicia para reintentar."),
++    ("FSR stopped after repeated errors. Restart the game to try it again.", "FSR se detuvo por errores. Reinicia para reintentar."),
++    ("XeSS stopped after repeated errors. Restart the game to try it again.", "XeSS se detuvo por errores. Reinicia para reintentar."),
++    ("DLSS INT8 stopped after repeated errors. Restart the game to try it again.", "DLSS INT8 se detuvo por errores. Reinicia para reintentar."),
++    (" of ", " de "), (" busy", " en uso"), (" left", " restantes"),
++    ("Capped at ", "Límite de "), (" maximum", " máximo"),
++    ("Active at ", "Activo a "), ("Runs at ", "Funciona a "),
++    (" is used until you restart the game.", " se usa hasta reiniciar."),
++    (" then takes over.", " se activará después."),
++];
++
++pub(super) fn localize(v: &mut SettingsView) {
++    v.version = format!("MSI V4.1 · VRAM {}/4", larp_gpu::cardmem::pressure_level());
++    for t in &mut v.tabs { translate(t); }
++    for row in &mut v.rows {
++        match row {
++            Row::Heading {title, note, ..} => {
++                translate(title);
++                if let Some(t) = note { translate(t); }
++            }
++            Row::Setting(s) => {
++                translate(&mut s.label);
++                if let Some(t) = &mut s.tag { translate(&mut t.text); }
++                match &mut s.control {
++                    Control::Slider {value,..} | Control::Stepper {value,..} |
++                    Control::Fixed(value) | Control::Button(value) => translate(value),
++                    Control::Key {text,..} => translate(text),
++                    Control::Switch(_) => {}
++                }
++            }
++        }
++    }
++    if let Some(t) = &mut v.status { translate(&mut t.text); }
++    if let Some(l) = &mut v.limiter {
++        translate(&mut l.headline);
++        if let Some(t) = &mut l.figure { translate(t); }
++        if let Some(t) = &mut l.tip { translate(t); }
++    }
++    translate(&mut v.info.title);
++    translate(&mut v.info.about);
++    if let Some(t) = &mut v.info.notice { translate(t); }
++    for (a,b) in &mut v.info.facts { translate(a); translate(b); }
++    for h in &mut v.hints {
++        translate(&mut h.action);
++        for k in &mut h.keys { translate(k); }
++    }
++}
++
++#[test]
++fn es_msi_menu() {
++    for (a,b) in [("Graphics","Gráficos"),("Traffic density","Densidad del tráfico"),
++        ("This run: Low","Sesión actual, Bajo"),("XeSS","XeSS"),("65%","65%")] {
++        let mut s = a.to_owned();
++        translate(&mut s);
++        assert_eq!(s,b);
++    }
++}
+diff --git a/crates/larp-hle/src/settings/menu/tests.rs b/crates/larp-hle/src/settings/menu/tests.rs
+index 86e1b41c2d796d1825dc6fae5dd77ab840a3f389..eab33ecb93add4bf1f95642c8cd4529a7ee7b571 100644
+--- a/crates/larp-hle/src/settings/menu/tests.rs
++++ b/crates/larp-hle/src/settings/menu/tests.rs
+@@ -931,7 +931,7 @@ fn losing_focus_disarms_the_keyboard_reset_and_refreshes_its_prompt() {
+     assert_eq!(prompt(&s), Control::Button("Press again to reset".into()));
+     input::suspend_at(&mut s, Instant::now());
+     assert!(s.menu.open && !s.menu.armed);
+-    assert_eq!(prompt(&s), Control::Button("Reset".into()));
++    assert_eq!(prompt(&s), Control::Button("Restaurar".into()));
+ }
+ 
+ #[test]
+@@ -1234,3 +1234,30 @@ fn a_pinned_generator_still_warns_when_it_is_not_loaded() {
+         assert!(v.info.notice.as_ref().unwrap().contains("not installed"));
+     }
+ }
++
++#[test]
++fn msi_preview_f10() {
++    if !isolated(&[]) { return; }
++    let mut s = menu_with_options();
++    if let Some(path) = std::env::var_os("MSI_PREVIEW_INI") {
++        let ini = std::fs::read_to_string(path).unwrap();
++        s.file = file::File::parse(&ini);
++        s.opts = crate::settings::options(&s.path, &s.file);
++        for opt in &mut s.opts { opt.env = None; }
++    }
++    for page in 0..5 {
++        s.menu.page = page;
++        let mut v = view::build(&mut s);
++        es_msi::localize(&mut v);
++        assert_eq!(v.tabs, ["Gráficos", "Pantalla", "Controles", "Teclas", "Avanzado"]);
++        let image = v.draw(&larp_overlay::Theme::parse("ember"),1.0);
++        assert!(image.width > 0 && image.height > 0);
++        if let Some(folder) = std::env::var_os("MSI_PREVIEW_DIR") {
++            let folder = std::path::PathBuf::from(folder);
++            std::fs::write(folder.join(format!("f10-{page}.txt")),format!("{v:#?}")).unwrap();
++            let mut data = format!("P6\n{} {}\n255\n",image.width,image.height).into_bytes();
++            for rgb in image.pixels.iter() { data.extend_from_slice(rgb); }
++            std::fs::write(folder.join(format!("f10-{page}.ppm")),data).unwrap();
++        }
++    }
++}
+diff --git a/crates/larp-hle/src/settings/menu/view.rs b/crates/larp-hle/src/settings/menu/view.rs
+index bb749ad0d8e97342d3f5302adfbadc7ff812df86..68be95c6b727e9ff16a08c65aa1490d2062bad57 100644
+--- a/crates/larp-hle/src/settings/menu/view.rs
++++ b/crates/larp-hle/src/settings/menu/view.rs
+@@ -21,7 +21,8 @@ pub(super) fn refresh(s: &mut State, now: Instant, mut dirty: bool) {
+         return;
+     }
+     s.menu.limiter_seen = generation;
+-    let view = build(s);
++    let mut view = build(s);
++    es_msi::localize(&mut view);
+     if s.menu.shown.as_ref() != Some(&view) {
+         overlay::show_settings(view.clone());
+         s.menu.shown = Some(view);
+diff --git a/crates/larp-overlay/src/settings/draw.rs b/crates/larp-overlay/src/settings/draw.rs
+index 165745a0b9ee70126172c347ad04a2c1e9caef13..366c1c29aed8d17b7942f431e509ba5d5493b140 100644
+--- a/crates/larp-overlay/src/settings/draw.rs
++++ b/crates/larp-overlay/src/settings/draw.rs
+@@ -49,7 +49,7 @@ fn header(c: &mut Canvas, t: &Theme, view: &SettingsView) {
+     let style = TextStyle::new(Face::SemiBold, 15.0);
+     let y = CLOSE.center().y;
+     let x = CLOSE.x + 10.0;
+-    let width = text(c, x, y, "Close", style, if hover { t.fg } else { t.muted });
++    let width = text(c, x, y, "Cerrar", style, if hover { t.fg } else { t.muted });
+     widgets::key_cap(c, t, Point::new(x + width + 8.0, y), "Esc");
+ }
+ 
+@@ -185,8 +185,8 @@ fn card(c: &mut Canvas, t: &Theme, rect: Rect) {
+ 
+ fn vram_suffix(target: Option<u64>, budget: u64) -> String {
+     let (limit, label) = match target {
+-        Some(n) if n > 0 => (n, "target"),
+-        _ if budget > 0 => (budget, "budget"),
++        Some(n) if n > 0 => (n, "meta"),
++        _ if budget > 0 => (budget, "lim."),
+         _ => return " GiB".into(),
+     };
+     format!(" / {:.1} GiB {label}", limit as f64 / 1_073_741_824.0)
+@@ -195,14 +195,14 @@ fn vram_suffix(target: Option<u64>, budget: u64) -> String {
+ #[test]
+ fn vram_label_distinguishes_target_from_budget_and_fits_the_card() {
+     let gib = 1u64 << 30;
+-    assert_eq!(vram_suffix(Some(12 * gib), 16 * gib), " / 12.0 GiB target");
+-    assert_eq!(vram_suffix(None, 16 * gib), " / 16.0 GiB budget");
+-    assert_eq!(vram_suffix(Some(0), 16 * gib), " / 16.0 GiB budget");
++    assert_eq!(vram_suffix(Some(12 * gib), 16 * gib), " / 12.0 GiB meta");
++    assert_eq!(vram_suffix(None, 16 * gib), " / 16.0 GiB lim.");
++    assert_eq!(vram_suffix(Some(0), 16 * gib), " / 16.0 GiB lim.");
+     assert_eq!(vram_suffix(Some(0), 0), " GiB");
+     let bold = TextStyle::new(Face::Bold, BODY.size);
+     for target in [None, Some(128 * gib)] {
+         let suffix = vram_suffix(target, 128 * gib);
+-        let width = measure("VRAM used", bold) + measure("128.0", bold) + measure(&suffix, BODY);
++        let width = measure("VRAM en uso", bold) + measure("128.0", bold) + measure(&suffix, BODY);
+         assert!(width + 8.0 <= BAR.width, "VRAM row needs {width} pixels");
+     }
+ }
+@@ -211,7 +211,7 @@ fn vram(c: &mut Canvas, t: &Theme, memory: &Vram) {
+     card(c, t, VRAM);
+     let y = VRAM.y + 24.0;
+     let bold = TextStyle::new(Face::Bold, BODY.size);
+-    text(c, BAR.x, y, "VRAM used", bold, t.fg);
++    text(c, BAR.x, y, "VRAM en uso", bold, t.fg);
+     let gb = |bytes: u64| bytes as f64 / 1_073_741_824.0;
+     let suffix = vram_suffix(memory.target, memory.budget);
+     let x = BAR.right() - measure(&suffix, BODY);
+diff --git a/crates/larp-overlay/src/settings/layout.rs b/crates/larp-overlay/src/settings/layout.rs
+index 7a4ace672cb0e48ff5ce68cb97cc9be5f294bbfd..c108a090887e23d7274f6b2348d0e91ce6feb440 100644
+--- a/crates/larp-overlay/src/settings/layout.rs
++++ b/crates/larp-overlay/src/settings/layout.rs
+@@ -21,7 +21,7 @@ pub(super) const TITLE: TextStyle = TextStyle::new(Face::Heading, 18.0);
+ pub(super) const NOTE: TextStyle = TextStyle::new(Face::Regular, 14.0);
+ pub(super) const VALUE: TextStyle = TextStyle::new(Face::SemiBold, 15.5);
+ pub(super) const BODY: TextStyle = TextStyle::new(Face::Regular, 14.5);
+-pub(super) const RESET: &str = "Reset to default";
++pub(super) const RESET: &str = "Restaurar";
+ 
+ pub(super) fn tabs(view: &SettingsView) -> impl Iterator<Item = (usize, Rect)> + '_ {
+     const GAP: f32 = 2.0;

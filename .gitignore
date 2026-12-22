@@ -7,3 +7,7 @@
 !/profiles/*.json
 !/presets/
 !/presets/*.ini
+!/msi-4.1-v090.patch
+!/tequila-0.5.2-shape-cache.patch
+!/INTEGRACION-0.9.0.md
+!/importar-motor.sh
