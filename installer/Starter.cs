@@ -11,14 +11,14 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
-[assembly: AssemblyTitle("VODKA LOW SPECS 0.9")]
-[assembly: AssemblyVersion("5.0.0.0")]
-[assembly: AssemblyDescription("VODKA LOW SPECS 0.9 - 6 GB / 4 GB VRAM specs")]
+[assembly: AssemblyTitle("VODKA LOW SPECS 0.9.1 RC1")]
+[assembly: AssemblyVersion("0.9.1.1")]
+[assembly: AssemblyDescription("VODKA LOW SPECS 0.9.1 RC1 - 6 GB / 4 GB VRAM specs")]
 
 static class Starter {
     internal static string LegacyDirectory(string root) {
         string legacy = Path.Combine(root, "VODKA 4GB Low Specs", "MSI-4.1");
-        foreach (string name in new[] { "MSI-V5", "LOW-SPECS-0.9", "LOW-SPECS-0.9-RC2" }) {
+        foreach (string name in new[] { "MSI-V5", "LOW-SPECS-0.9", "LOW-SPECS-0.9-RC2", "LOW-SPECS-0.9-RC3" }) {
             string candidate = Path.Combine(root, "VODKA 4GB Low Specs", name);
             if (File.Exists(Path.Combine(candidate, "launcher-config.json"))) legacy = candidate;
         }
@@ -195,7 +195,7 @@ static class Starter {
                 if (!File.Exists(Path.Combine(migrateFrom, "launcher-config.json"))) throw new IOException("No se encuentra la configuración de origen.");
                 legacy = migrateFrom;
             }
-            string destination = Path.Combine(root, "VODKA 4GB Low Specs", "LOW-SPECS-0.9-RC3");
+            string destination = Path.Combine(root, "VODKA 4GB Low Specs", "LOW-SPECS-0.9.1-RC1");
             if (verify) {
                 destination = testDirectory ?? Path.Combine(Path.GetTempPath(), "VODKA-V5-Check-" + Guid.NewGuid().ToString("N"));
                 if (Directory.Exists(destination) || File.Exists(destination)) throw new IOException("La carpeta de prueba debe ser nueva.");
@@ -205,7 +205,7 @@ static class Starter {
             Install(destination, legacy);
             if (verify) {
                 Install(destination, legacy);
-                File.WriteAllText(destination + ".ok.txt", "VODKA LOW SPECS 0.9: extracción y reapertura verificadas.", Utf8);
+                File.WriteAllText(destination + ".ok.txt", "VODKA LOW SPECS 0.9.1 RC1: extracción y reapertura verificadas.", Utf8);
                 return 0;
             }
             if (waitForPid > 0) {
@@ -221,7 +221,7 @@ static class Starter {
             Process.Start(new ProcessStartInfo(Path.Combine(destination, "vodka-launcher.exe")) { WorkingDirectory = destination, UseShellExecute = false });
             return 0;
         } catch (Exception error) {
-            if (!verify) MessageBox.Show(error.Message, "VODKA LOW SPECS 0.9", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!verify) MessageBox.Show(error.Message, "VODKA LOW SPECS 0.9.1 RC1", MessageBoxButtons.OK, MessageBoxIcon.Error);
             else Console.Error.WriteLine(error.ToString());
             return 1;
         }

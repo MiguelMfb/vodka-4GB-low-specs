@@ -2,7 +2,7 @@
 
 # VODKA LOW SPECS 0.9
 
-**RC2 experimental:** auditoría Beddie y herramientas optativas de diagnóstico y comparación, con los mismos binarios y shaders de 0.9. [Guía y experimentos reversibles](docs/HARDWARE_OPTIMIZATION.md) · [Pruebas y límites](docs/BENCHMARK_RESULTS.md). No hay mejora de FPS medida ni cambios automáticos de ajustes.
+**0.9.1 RC1 experimental:** motor y lanzador recompilados con optimizaciones de asignaciones de texturas y reciclaje DirectStorage, filtrado anisotrópico ×16 visible en español en F10, actualizador opcional integrado desde este repositorio y herramientas de diagnóstico/benchmarking. [Cambios y pruebas 0.9.1 RC1](docs/RC-0.9.1-CHANGES.md) · [Actualizador propio](docs/UPDATER-LOW-SPECS.md) · [Guía y experimentos](docs/HARDWARE_OPTIMIZATION.md). No cambia shaders ni ajustes guardados; pruebas en partida pendientes.
 
 **6 GB – 4 GB VRAM SPECS · Portátiles NVIDIA RTX · RAM desde 16 GB**
 

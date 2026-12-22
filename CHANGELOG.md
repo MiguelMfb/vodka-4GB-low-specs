@@ -1,8 +1,8 @@
 # Changelog
 
-## 5.0.0-rc.3 - VODKA LOW SPECS 0.9 RC3
+## 0.9.1-rc.1 - VODKA LOW SPECS 0.9.1 RC1
 
-Cambios del motor: reutilización de scratch de footprints entre slices de texturas y salida temprana de mejor ajuste exacto en buffers reciclados DirectStorage. Preservan orden, datos, presupuestos y calidad; reducen asignaciones/recorridos de CPU en esas operaciones. Mediciones sintéticas y límites en docs/RC3_RUNTIME_CHANGES.md; no se atribuyen FPS de juego sin medir. Actualizador opcional propio, instalación paralela y conservación de configuración/caché. No cambia HLSL, traductor ni formatos de caché.
+Cambios del motor: reutilización de scratch de footprints entre slices de texturas (evitando sobre-reservar metadatos de mips omitidos) y salida temprana de mejor ajuste exacto en buffers reciclados DirectStorage. Preservan orden, datos, presupuestos, filtrado anisotrópico ×16 (ahora con traducción explícita en el menú F10 en español) y calidad; reducen asignaciones y recorridos de CPU en esas operaciones. Mediciones sintéticas y límites en `docs/RC-0.9.1-CHANGES.md`; no se atribuyen FPS de juego sin medir. Actualizador opcional integrado desde `MiguelMfb/vodka-4GB-low-specs` (soporta futuras RC y estables `>= 0.9.1 RC1`), instalación paralela verificada por SHA-256 y conservación de configuración/caché. No cambia HLSL, traductor ni formatos de caché.
 
 ## RC2 · Auditoría y herramientas optativas
 
