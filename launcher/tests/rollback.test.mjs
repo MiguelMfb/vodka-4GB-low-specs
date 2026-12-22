@@ -79,6 +79,51 @@ async function open(state, list = releases) {
   return state.dialog
 }
 
+test('fork startup offers an optional modal once after setup operations finish even without a game', async () => {
+  const s = fixture(true)
+  s.boot = { appVersion: '0.9.1 RC1', platform: { updateMode: 'fork' } }
+  s.ready = false
+  s.setupBusy = 'checking'
+  const check = s.checkForUpdates(false)
+  s.requests[0].resolve({ updateAvailable: true, currentVersion: '0.9.1 RC1', latestVersion: '0.9.1 RC2',
+    notes: 'fixture notes', releaseName: 'LOW SPECS 0.9.1 RC2', source: 'MiguelMfb/vodka-4GB-low-specs' })
+  await check
+  assert.equal(s.dialog, undefined)
+  s.setupBusy = null
+  s.drawUpdateUi()
+  assert.equal(s.dialog.open, true)
+  assert.equal(s.requests.length, 1, 'checking never installs')
+  s.dialog.cancel.click()
+  assert.equal(s.dialog, null)
+  s.drawUpdateUi()
+  assert.equal(s.dialog, null, 'cancel remains optional for this session')
+  assert.equal(s.dismissedVersion, '0.9.1 RC2')
+})
+
+test('fork modal never interrupts an active process and pins approved version across pending saves', async () => {
+  const s = fixture(true), pending = Promise.withResolvers()
+  s.boot = { appVersion: '0.9.1 RC1', platform: { updateMode: 'fork' } }
+  s.ready = true
+  s.process = { active: true }
+  s.updateInfo = { updateAvailable: true, currentVersion: '0.9.1 RC1', latestVersion: '0.9.1 RC2', notes: 'fixture', releaseName: '0.9.1 RC2' }
+  s.drawUpdateUi()
+  assert.equal(s.dialog, undefined)
+  s.process = undefined
+  s.drawUpdateUi()
+  const dialog = s.dialog
+  s.flushPendingWrites = () => pending.promise
+  dialog.next.onclick({ detail: 1 })
+  s.updateInfo = { ...s.updateInfo, latestVersion: '0.9.1' }
+  pending.resolve()
+  await tick()
+  assert.equal(s.requests[0].command, 'install_update')
+  assert.equal(s.requests[0].args.version, '0.9.1 RC2')
+  s.requests[0].reject('fixture download failure')
+  await tick()
+  assert.equal(s.updateInstalling, false)
+  assert.equal(s.dismissedVersion, undefined)
+})
+
 test('closing before a deferred reply leaves a fresh picker untouched', async () => {
   const s = fixture()
   const late = s.showPreviousVersions()

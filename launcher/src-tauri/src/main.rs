@@ -695,18 +695,15 @@ async fn import_runtime(
 
 #[tauri::command]
 async fn check_update() -> Reply<updater::UpdateInfo> {
-    platform::authorize_update()?;
-    async_runtime::spawn_blocking(|| reply(updater::check()))
+    platform::authorize_fork_update()?;
+    async_runtime::spawn_blocking(|| reply(updater::fork::check()))
         .await
         .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
 async fn previous_releases() -> Reply<Vec<updater::UpdateInfo>> {
-    platform::authorize_update()?;
-    async_runtime::spawn_blocking(|| reply(updater::previous_releases()))
-        .await
-        .map_err(|error| error.to_string())?
+    Err("Las versiones anteriores se conservan en carpetas separadas; consulta las publicaciones LOW SPECS".into())
 }
 
 #[tauri::command]
@@ -716,11 +713,12 @@ async fn install_update(
     larp_exe: PathBuf,
     version: Option<String>,
 ) -> Reply<updater::UpdateInfo> {
-    platform::authorize_update()?;
+    platform::authorize_fork_update()?;
     let state = state.inner().clone();
     async_runtime::spawn_blocking(move || {
         reply(freeze_for_update(&state, || {
-            updater::install_and_restart(&app, &state.base, &larp_exe, version.as_deref())
+            let _ = &larp_exe; // Bootstrap migration uses launcher config, never a UI-supplied destination.
+            updater::fork::install_and_restart(&app, &state.base, version.as_deref())
         }))
     })
     .await

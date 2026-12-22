@@ -17,7 +17,9 @@ function dismissUpdate(): void {
   const version = state.updateInfo?.latestVersion
   if (!version) return
   state.dismissedVersion = version
-  try { localStorage.setItem(laterKey, version) } catch { /* session only */ }
+  if (state.boot.platform?.updateMode !== 'fork') {
+    try { localStorage.setItem(laterKey, version) } catch { /* session only */ }
+  }
   drawUpdateUi()
   el('rail-update-btn')?.focus({ preventScroll: true })
 }
@@ -42,7 +44,7 @@ function updateMenu(): string {
       <button type="button" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>` : `
       <button type="button" data-action="review-update" id="menu-update" hidden></button>
       <button type="button" data-action="check-update" id="menu-check">${icons.refresh}${tx('Check for updates')}</button>
-      <button type="button" data-action="previous-versions" id="menu-versions">${icons.revert}${tx('Other versions')}</button>
+      ${state.boot.platform?.updateMode === 'fork' ? `<button type="button" data-action="open-link" data-link="releases">${icons.revert}${tx('Other versions')}</button>` : `<button type="button" data-action="previous-versions" id="menu-versions">${icons.revert}${tx('Other versions')}</button>`}
       <p role="status" id="update-result" hidden></p>`}
     </div>`
 }
@@ -93,6 +95,12 @@ function drawUpdateUi(): void {
   if (progress) {
     progress.hidden = !state.updateInstalling
     if (state.updateInstalling) drawInstallProgress(progress)
+  }
+  if (state.boot.platform?.updateMode === 'fork' && available && !state.updateChecking && !updateBusy() &&
+      state.dismissedVersion !== available.latestVersion &&
+      state.updatePromptedVersion !== available.latestVersion && !document.querySelector('dialog[open]')) {
+    state.updatePromptedVersion = available.latestVersion
+    showUpdate()
   }
   const banner = el('update-banner')
   if (!banner) return
@@ -158,7 +166,7 @@ async function checkForUpdates(manual: boolean): Promise<void> {
   try {
     const info = await invoke<UpdateInfo>('check_update')
     state.updateInfo = info
-    if (!state.dismissedVersion) {
+    if (!state.dismissedVersion && state.boot.platform?.updateMode !== 'fork') {
       try { state.dismissedVersion = localStorage.getItem(laterKey) ?? '' } catch { /* session only */ }
     }
     if (manual) showCheckResult(info.updateAvailable
@@ -195,13 +203,21 @@ function showUpdate(): void {
       <button class="btn primary" type="button">${tx('Update & Restart')}</button>
     </div>`
   const [cancel, next] = dialog.querySelectorAll('button')
+  let accepted = false
   dialog.onkeydown = guardRepeat
-  dialog.onclose = () => dialog.remove()
+  dialog.onclose = () => {
+    dialog.remove()
+    if (!accepted && state.boot.platform?.updateMode === 'fork') {
+      state.dismissedVersion = info.latestVersion
+      drawUpdateUi()
+    }
+  }
   cancel.onclick = () => dialog.close()
   next.onclick = event => {
     if (!dialog.open || event.detail > 1 || info.latestVersion !== state.updateInfo?.latestVersion) return
+    accepted = true
     dialog.close()
-    void installUpdate()
+    void installUpdate(state.boot.platform?.updateMode === 'fork' ? info.latestVersion : undefined)
   }
   document.querySelector('#app')!.append(dialog)
   dialog.showModal()
@@ -320,7 +336,8 @@ async function installUpdate(version?: string): Promise<void> {
   try {
     if (state.runtimeAuto?.active) await state.runtimeAuto.stop()
     await flushPendingWrites()
-    await invoke<UpdateInfo>('install_update', { larpExe: state.config.paths.larpExe, version: version ?? null })
+    await invoke<UpdateInfo>('install_update', { larpExe: state.config.paths.larpExe,
+      version: version ?? (state.boot.platform?.updateMode === 'fork' ? state.updateInfo?.latestVersion : null) ?? null })
   } catch (error) {
     setUpdateEditingLocked(false)
     state.updateProgress = undefined

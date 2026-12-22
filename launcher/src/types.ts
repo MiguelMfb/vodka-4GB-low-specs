@@ -93,7 +93,7 @@ export interface LinuxOptions {
 }
 
 export interface PlatformFacts {
-  updateMode: 'automatic' | 'manual'
+  updateMode: 'automatic' | 'manual' | 'fork'
   archive: string
   profile: boolean
   agility: boolean
