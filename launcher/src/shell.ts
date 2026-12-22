@@ -352,7 +352,7 @@ function applyTokenColorChange(tokenKey: string, hexValue: string, fromCoreAccen
   scheduleColorSave()
 }
 
-const primary: Tab[] = ['Settings', 'Saves', 'Mods', 'System']
+const primary: Tab[] = ['Play', 'Settings', 'Saves', 'Mods', 'System']
 const subTabs: Partial<Record<Tab, string[]>> = {
   get System() {
     return state.boot?.platform.actions.includes('benchmark')
@@ -362,7 +362,7 @@ const subTabs: Partial<Record<Tab, string[]>> = {
 }
 
 function primaryTab(): Tab {
-  return state.tab === 'Logs' || state.tab === 'Benchmark' ? 'System' : state.tab === 'Play' ? 'Settings' : state.tab
+  return state.tab === 'Logs' || state.tab === 'Benchmark' ? 'System' : state.tab
 }
 
 function sectionTabs(): string {
@@ -435,7 +435,7 @@ function updateHints(): void {
 
 export function navigate(event: KeyboardEvent): boolean {
   if (event.isComposing || event.altKey || state.editingProfile) return false
-  if (event.ctrlKey && /^[1-4]$/.test(event.key)) {
+  if (event.ctrlKey && /^[1-5]$/.test(event.key)) {
     selectTab(primary[Number(event.key) - 1], true)
   } else if (!event.ctrlKey && !event.metaKey && !event.shiftKey && /^[qe]$/i.test(event.key) &&
       !(event.target as Element).closest('input:not([type=range],[type=checkbox]), textarea, select, :is([contenteditable], :popover-open)')) {
@@ -452,7 +452,6 @@ function renderPane(): void {
   const canvas = el('canvas')
   const pane = el('pane')
   if (!canvas || !pane) return
-  if (state.tab === 'Play' && !state.firstRunPending) state.tab = 'Settings'
   canvas.dataset.screen = state.tab
   canvas.dataset.sub = state.subTab
   const sub = el('section-tabs')!
@@ -573,7 +572,7 @@ function normalizeTab(value: string): Tab {
 }
 
 function selectTab(destination: string, focus = false): void {
-  const next = destination === 'Play' && !state.firstRunPending ? 'Settings' : normalizeTab(destination)
+  const next = normalizeTab(destination)
   const sub = destination === 'Runtimes' ? 'Runtimes' : destination === 'Setup' ? 'Health'
     : next === 'Logs' || next === 'Benchmark' ? next
     : destination === 'Benchmark' ? 'Health'
@@ -956,11 +955,11 @@ function mountShell(): void {
       </div>
 
       <header class="top" data-tauri-drag-region>
-        <div class="brand" data-tauri-drag-region>${brandMark}<b data-tauri-drag-region>VODKA <span class="brand-edition">LOW SPECS</span></b></div>
+        <div class="brand" data-tauri-drag-region>${brandMark}<b data-tauri-drag-region>VODKA <span class="brand-edition">LOW SPECS 0.9 · 6–4 GB VRAM</span></b></div>
         <nav class="nav" role="tablist" aria-label="${tx('Primary views')}">
           <span class="slab"></span>
           ${primary.map(id => `<button class="nv" id="tab-${id}" role="tab" data-tab="${id}" aria-controls="pane"
-            aria-selected="${id === primaryTab()}">${tx(id)}
+            aria-selected="${id === primaryTab()}">${id === 'Play' ? 'Inicio' : tx(id)}
             ${id === 'System' ? '<span class="badge" id="nav-badge-system" aria-hidden="true" hidden></span>' : ''}
           </button>`).join('')}
         </nav>

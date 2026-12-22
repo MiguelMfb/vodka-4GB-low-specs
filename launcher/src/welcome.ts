@@ -16,8 +16,8 @@ export function showLowSpecsWelcome(): void {
   dialog.setAttribute('aria-labelledby', 'low-specs-title')
   dialog.setAttribute('aria-describedby', 'low-specs-description')
   dialog.innerHTML = `
-    <h1 id="low-specs-title">VODKA LOW SPECS</h1>
-    <p id="low-specs-description">Tu motor MSI V5 para equipos con 4 GB de VRAM.</p>
+    <h1 id="low-specs-title">VODKA LOW SPECS 0.9</h1>
+    <p id="low-specs-description">6 GB – 4 GB VRAM SPECS. Configura tu motor y conserva tu caché.</p>
     <ol>
       <li>Elige la carpeta de tu copia del juego.</li>
       <li>Revisa los componentes en <strong>Sistema</strong>.</li>

@@ -1,6 +1,6 @@
-# VODKA LOW SPECS · MSI V5
+# VODKA LOW SPECS 0.9
 
-[![Descargas del EXE MSI V5](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v5.0.0-msi-rc.1/VODKA-LOW-SPECS-MSI-V5.exe?label=EXE%20MSI%20V5&color=blue)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v5.0.0-msi-rc.1)
+[![Descargas del EXE VODKA LOW SPECS 0.9](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v5.0.0-msi-rc.1/VODKA-LOW-SPECS-MSI-V5.exe?label=EXE%20MSI%20V5&color=blue)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v5.0.0-msi-rc.1)
 [![Descargas totales de archivos](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargas%20de%20archivos&color=green)](docs/DESCARGAS.md)
 
 Motor completo para Windows x64 basado en VODKA 0.9.0, con las personalizaciones MSI 4.1 y correcciones seleccionadas de Tequila 0.5.2. Edición comunitaria de MiguelMfb; no es una publicación oficial de skuza.
@@ -54,3 +54,7 @@ Cada corrección se conserva como commit independiente y reversible. No se modif
 ## Información y descargas
 
 [Contadores y significado](docs/DESCARGAS.md) · [FAQ](docs/FAQ.md) · [Project facts for AI tools](llms.txt).
+
+## Hardware objetivo: 4 GB / 6 GB VRAM, 16 GB RAM o más
+
+[GPU portátiles, equipos, CPU y RAM: candidatos y límites](docs/HARDWARE.md). RTX 3050/3050 Ti/3060/4050 Laptop; ejemplos documentados y estado experimental, sin garantías de FPS.

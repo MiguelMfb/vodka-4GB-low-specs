@@ -840,6 +840,6 @@ test('index.html avoids inline <style> tags and Tauri CSP explicitly allows styl
   const tauriConf = JSON.parse(rust('../src-tauri/tauri.conf.json'))
   assert.doesNotMatch(html, /<style[\s>]/i)
   assert.doesNotMatch(html, /boot-splash/)
-  assert.match(html, /<title>VODKA LOW SPECS<\/title>/)
+  assert.match(html, /<title>VODKA LOW SPECS 0.9<\/title>/)
   assert.match(tauriConf.app.security.csp, /style-src-attr\s+'unsafe-inline'/)
 })

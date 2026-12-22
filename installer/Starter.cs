@@ -11,9 +11,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
-[assembly: AssemblyTitle("VODKA MSI V5")]
+[assembly: AssemblyTitle("VODKA LOW SPECS 0.9")]
 [assembly: AssemblyVersion("5.0.0.0")]
-[assembly: AssemblyDescription("VODKA MSI V5 - candidato experimental")]
+[assembly: AssemblyDescription("VODKA LOW SPECS 0.9 - 6 GB / 4 GB VRAM specs")]
 
 static class Starter {
     const string DefaultProfile = "MSI V5 - 30 FPS sin FG";
@@ -91,7 +91,7 @@ static class Starter {
             if (profiles.ContainsKey(name)) throw new InvalidDataException("Nombre de perfil duplicado.");
             profiles.Add(name, profile);
         }
-        if (profiles.Count < 8 || !profiles.ContainsKey(DefaultProfile)) throw new InvalidDataException("Faltan los perfiles MSI V5.");
+        if (profiles.Count < 8 || !profiles.ContainsKey(DefaultProfile)) throw new InvalidDataException("Faltan los perfiles de VODKA LOW SPECS 0.9.");
         string oldConfig = Path.Combine(legacy, "launcher-config.json");
         Dictionary<string, object> config;
         if (File.Exists(oldConfig)) {
@@ -194,7 +194,7 @@ static class Starter {
             Process.Start(new ProcessStartInfo(Path.Combine(destination, "vodka-launcher.exe")) { WorkingDirectory = destination, UseShellExecute = false });
             return 0;
         } catch (Exception error) {
-            if (!verify) MessageBox.Show(error.Message, "VODKA MSI V5", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!verify) MessageBox.Show(error.Message, "VODKA LOW SPECS 0.9", MessageBoxButtons.OK, MessageBoxIcon.Error);
             else Console.Error.WriteLine(error.ToString());
             return 1;
         }

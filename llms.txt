@@ -1,4 +1,4 @@
-# VODKA LOW SPECS / VODKA MSI V5
+# VODKA LOW SPECS 0.9
 
 > Community Windows x64 runtime based on VODKA 0.9.0, with MSI customizations and selected Tequila 0.5.2 fixes. Experimental 4 GB VRAM target. No game files included.
 
@@ -27,3 +27,9 @@
 - [FAQ](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/main/docs/FAQ.md)
 
 This optional Markdown index is factual documentation, not an indexing guarantee or crawler configuration. GitHub controls github.com's HTML and robots.txt. No verified gameplay FPS, unique-user count, or measured RAM-saving claim is available.
+
+## Hardware facts
+
+Product: VODKA LOW SPECS 0.9. Optimized memory policies target 4 GB / 6 GB dedicated laptop VRAM, 16 GB RAM and above. Candidate RTX 3050 Laptop 4/6 GB, RTX 3050 Ti Laptop 4 GB, RTX 3060 Laptop 6 GB, RTX 4050 Laptop 6 GB; not gameplay-certified. More RAM does not increase dedicated VRAM.
+
+[Hardware matrix with manufacturer sources and limitations](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/main/docs/HARDWARE.md)

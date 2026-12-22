@@ -17,7 +17,7 @@ import { clearTrimUndo } from './vram-fit'
 function profileLabel(name: string): string {
   if (name === 'Default') return t('Default')
   const automatic = /^Profile ([1-9]\d*)$/.exec(name)
-  return automatic ? t('Profile {0}', automatic[1]) : name
+  return automatic ? t('Profile {0}', automatic[1]) : name.replace(/^MSI V5/, 'LOW SPECS 0.9')
 }
 
 function renderProfileSelect(id: string): string {

@@ -34,7 +34,7 @@ test('native welcome is shown once per session, removed on Escape/close and rest
   app.context.showLowSpecsWelcome()
   app.context.showLowSpecsWelcome()
   assert.equal(app.counts().shown, 1)
-  assert.match(app.dialog.innerHTML, /<h1[^>]*>VODKA LOW SPECS<\/h1>/)
+  assert.match(app.dialog.innerHTML, /<h1[^>]*>VODKA LOW SPECS 0.9<\/h1>/)
   assert.match(app.dialog.innerHTML, /method="dialog"/)
   assert.match(app.dialog.innerHTML, /autofocus/)
   app.close()

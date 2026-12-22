@@ -63,7 +63,7 @@ function fixture() {
     refreshSaveSources: () => calls.push('saves'),
   }
   const ids = runInNewContext(script, state)
-  assert.deepEqual([...runInNewContext('primary', state)], ['Settings', 'Saves', 'Mods', 'System'])
+  assert.deepEqual([...runInNewContext('primary', state)], ['Play', 'Settings', 'Saves', 'Mods', 'System'])
   const original = state.el
   state.badge = {}
   state.tabSystem = { ...original('tab-System'), setAttribute(k, v) { this[k] = v }, removeAttribute(k) { delete this[k] } }
@@ -198,4 +198,13 @@ test('the idle game file warning opens System Health even from a different Syste
   assert.equal(s.tab, 'System')
   assert.equal(s.subTab, 'Health')
   assert.ok(s.calls.includes('checks'))
+})
+
+test('home remains reachable after setup instead of redirecting to Settings', () => {
+  const s = fixture()
+  s.tab = 'Settings'
+  s.firstRunPending = false
+  s.selectTab('Play', true)
+  assert.equal(s.tab, 'Play')
+  assert.equal(s.pane['aria-labelledby'], 'tab-Play')
 })

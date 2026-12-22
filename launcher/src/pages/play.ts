@@ -1,3 +1,4 @@
+import { renderUiTour, bindUiTour } from '../ui-tour'
 import { backendText } from '../backend-text'
 import { defaultUpscalerMode, icons, outputSize } from '../controls'
 import { updateFrameMetrics } from '../frameMetrics'
@@ -231,7 +232,7 @@ export function launchNotices(): string {
 }
 
 const playPage: Page = {
-  render: renderFirstRunSetup, restoreFocus: true, update: updateFirstRunActions,
+  render: () => (state.firstRunPending || !state.ready ? renderFirstRunSetup() : `<section class="low-specs-home" lang="es"><h1>VODKA LOW SPECS 0.9</h1><p>6 GB – 4 GB VRAM SPECS</p><p>Tu configuración está a mano. Revisa tus ajustes antes de jugar.</p><button type="button" class="btn" data-tab="Settings">Configurar gráficos</button> <button type="button" class="btn ghost" data-tab="Setup">Revisar mi equipo</button></section>`) + renderUiTour(), restoreFocus: true, mounted: () => bindUiTour(document.getElementById('pane')!), update: updateFirstRunActions,
 }
 
 export {

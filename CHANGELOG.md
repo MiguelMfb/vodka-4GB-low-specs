@@ -1,5 +1,9 @@
 # Changelog
 
+## Interfaz VODKA LOW SPECS 0.9
+
+Marca pública VODKA LOW SPECS 0.9, objetivos 4/6 GB VRAM y RAM desde 16 GB. Inicio permanente con novedades, galería manual de 17 capturas de demostración WebP y ficha de hardware experimental. Las capturas se generan headless sin abrir el motor. Sin cambios de shaders, caché, presupuestos GPU ni rendering. Los identificadores de migración históricos se conservan. Consulte docs/UI-0.9.md y docs/HARDWARE.md.
+
 ## 5.0.0-rc.1 - VODKA MSI V5 / VODKA LOW SPECS
 
 Edición comunitaria experimental basada en VODKA 0.9.0. Motor completo en este repositorio; mantiene F10 en español, telemetría, presupuestos MSI y perfiles. Integra selectivamente Tequila 0.5.2 con atribución por commit (ver docs/MSI-TEQUILA-AUDIT.md).
