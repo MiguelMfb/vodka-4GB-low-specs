@@ -8,8 +8,10 @@ Motor comunitario basado en VODKA 0.9.0, con ajustes de memoria, streaming y un 
 
 [![Release](https://img.shields.io/badge/Versión-LOW_SPECS_0.9-30363d?style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9-low-specs-ui.1) [![GPL](https://img.shields.io/badge/Licencia-GPL_3.0_or_later-30363d?style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/engine/msi-v090-tequila052/LICENSE)
 
-[![Descargar EXE para Windows x64 · descargas](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v0.9-low-specs-ui.1/VODKA-LOW-SPECS-0.9.exe?label=Descargar%20EXE%20%C2%B7%20Windows%20x64&color=f58220&displayAssetName=false&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9-low-specs-ui.1/VODKA-LOW-SPECS-0.9.exe)
+[![Descargar EXE · descargas totales acumuladas](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargar%20EXE%20%C2%B7%20total%20acumulado&color=f58220&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9-low-specs-ui.1/VODKA-LOW-SPECS-0.9.exe)
 
+
+<sub>Total de descargas de archivos de todas las versiones.</sub>
 
 [Rendimiento](#rendimiento-demostrado) · [Hardware](#hardware) · [Cambios](#cambios) · [Interfaz](#interfaz) · [Instalación](#instalacion) · [Compilación](#compilacion) · [Créditos](#creditos)
 
