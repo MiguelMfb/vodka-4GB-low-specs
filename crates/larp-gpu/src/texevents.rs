@@ -197,50 +197,225 @@ impl Shape {
 /// levels from `first` of each slice.
 fn footprints(d: &D3D12_RESOURCE_DESC, first: u32, base: u32) -> Option<Footprints> {
     let host = crate::host::host()?;
+    Some(footprints_with(d, first, base, |start, count, footprints, rows| {
+        let mut bytes = 0;
+        // SAFETY: outputs contain exactly `count` writable elements.
+        unsafe {
+            host.device.GetCopyableFootprints(
+                d, start, count, 0, Some(footprints.as_mut_ptr()), Some(rows.as_mut_ptr()), None, Some(&mut bytes),
+            );
+        }
+        bytes
+    }))
+}
+
+// Array slices ask the driver for equally sized mip ranges. Reuse the two
+// scratch arrays instead of allocating both again for every slice. Keep the
+// calls, initial output values, alignment and final subresource order intact.
+fn footprints_with(
+    d: &D3D12_RESOURCE_DESC,
+    first: u32,
+    base: u32,
+    mut query: impl FnMut(u32, u32, &mut [D3D12_PLACED_SUBRESOURCE_FOOTPRINT], &mut [u32]) -> u64,
+) -> Footprints {
     let mips = u32::from(d.MipLevels).max(1);
     let three_d = d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D;
     let slices = if three_d { 1 } else { u32::from(d.DepthOrArraySize).max(1) };
     let subresources = mips * slices;
-    // The ranges of subresources copied, each (first, count).
-    let ranges: Vec<(u32, u32)> = if first == 0 || slices == 1 {
+    let (first, count, ranges) = if first == 0 || slices == 1 {
         let first = first.min(subresources - 1);
-        vec![(first, subresources - first)]
+        (first, subresources - first, 1)
     } else {
         let first = first.min(mips - 1);
-        (0..slices).map(|s| (s * mips + first, mips - first)).collect()
+        (first, mips - first, slices)
     };
-    let mut parts = Vec::with_capacity(subresources as usize);
-    let mut subs = Vec::with_capacity(subresources as usize);
-    let mut total = 0u64;
-    for (start, count) in ranges {
-        // (A next range starts on the placement alignment; the first at 0.)
-        total = total.next_multiple_of(PLACEMENT);
-        let mut footprints = vec![D3D12_PLACED_SUBRESOURCE_FOOTPRINT::default(); count as usize];
-        let mut rows = vec![0u32; count as usize];
-        let mut bytes = 0;
-        // SAFETY: outputs for `count` subresources.
-        unsafe {
-            host.device.GetCopyableFootprints(
-                d,
-                start,
-                count,
-                0,
-                Some(footprints.as_mut_ptr()),
-                Some(rows.as_mut_ptr()),
-                None,
-                Some(&mut bytes),
-            );
-        }
-        for (i, (mut footprint, rows)) in footprints.into_iter().zip(rows).enumerate() {
-            footprint.Offset += total;
-            let sub = start + i as u32;
-            let (mip, slice) = if three_d { (sub, 0) } else { (sub % mips, sub / mips) };
-            parts.push(crate::texture::Part { mip: base + mip, slice, footprint, rows });
-            subs.push(sub);
-        }
-        total += bytes;
+    // These vectors outlive the temporary query buffers. Reserve only the
+    // selected mips, not the full chain omitted by a trimmed view.
+    let selected = count as usize * ranges as usize;
+    let mut out = Footprints {
+        parts: Vec::with_capacity(selected),
+        subresources: Vec::with_capacity(selected),
+        total: 0,
+    };
+    let mut scratch = vec![D3D12_PLACED_SUBRESOURCE_FOOTPRINT::default(); count as usize];
+    let mut rows = vec![0u32; count as usize];
+    if ranges == 1 {
+        // Keep the ownership-consuming path for ordinary textures and full
+        // mip chains: these need no scratch reuse or repeated clearing.
+        let bytes = query(first, count, &mut scratch, &mut rows);
+        append_footprint_parts(&mut out, first, mips, base, three_d, scratch.into_iter().zip(rows));
+        out.total = bytes;
+        return out;
     }
-    Some(Footprints { parts, subresources: subs, total })
+    for range in 0..ranges {
+        let start = range * mips + first;
+        // (A next range starts on the placement alignment; the first at 0.)
+        out.total = out.total.next_multiple_of(PLACEMENT);
+        if range != 0 {
+            scratch.fill(D3D12_PLACED_SUBRESOURCE_FOOTPRINT::default());
+            rows.fill(0);
+        }
+        let bytes = query(start, count, &mut scratch, &mut rows);
+        append_footprint_parts(&mut out, start, mips, base, three_d, scratch.iter().copied().zip(rows.iter().copied()));
+        out.total += bytes;
+    }
+    out
+}
+
+fn append_footprint_parts(
+    out: &mut Footprints, start: u32, mips: u32, base: u32, three_d: bool,
+    footprints: impl Iterator<Item = (D3D12_PLACED_SUBRESOURCE_FOOTPRINT, u32)>,
+) {
+    for (i, (mut footprint, rows)) in footprints.enumerate() {
+        footprint.Offset += out.total;
+        let sub = start + i as u32;
+        let (mip, slice) = if three_d { (sub, 0) } else { (sub % mips, sub / mips) };
+        out.parts.push(crate::texture::Part { mip: base + mip, slice, footprint, rows });
+        out.subresources.push(sub);
+    }
+}
+
+#[cfg(test)]
+mod footprint_scratch_tests {
+    use super::*;
+
+    // The pre-optimization path, including the per-slice scratch allocations.
+    fn legacy(
+        d: &D3D12_RESOURCE_DESC, first: u32, base: u32,
+        mut query: impl FnMut(u32, u32, &mut [D3D12_PLACED_SUBRESOURCE_FOOTPRINT], &mut [u32]) -> u64,
+    ) -> Footprints {
+        let mips = u32::from(d.MipLevels).max(1);
+        let three_d = d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D;
+        let slices = if three_d { 1 } else { u32::from(d.DepthOrArraySize).max(1) };
+        let subresources = mips * slices;
+        let ranges: Vec<(u32, u32)> = if first == 0 || slices == 1 {
+            let first = first.min(subresources - 1);
+            vec![(first, subresources - first)]
+        } else {
+            let first = first.min(mips - 1);
+            (0..slices).map(|s| (s * mips + first, mips - first)).collect()
+        };
+        let mut parts = Vec::with_capacity(subresources as usize);
+        let mut subs = Vec::with_capacity(subresources as usize);
+        let mut total = 0u64;
+        for (start, count) in ranges {
+            total = total.next_multiple_of(PLACEMENT);
+            let mut footprints = vec![D3D12_PLACED_SUBRESOURCE_FOOTPRINT::default(); count as usize];
+            let mut rows = vec![0u32; count as usize];
+            let bytes = query(start, count, &mut footprints, &mut rows);
+            for (i, (mut footprint, rows)) in footprints.into_iter().zip(rows).enumerate() {
+                footprint.Offset += total;
+                let sub = start + i as u32;
+                let (mip, slice) = if three_d { (sub, 0) } else { (sub % mips, sub / mips) };
+                parts.push(crate::texture::Part { mip: base + mip, slice, footprint, rows });
+                subs.push(sub);
+            }
+            total += bytes;
+        }
+        Footprints { parts, subresources: subs, total }
+    }
+
+    fn query(start: u32, count: u32, out: &mut [D3D12_PLACED_SUBRESOURCE_FOOTPRINT], rows: &mut [u32]) -> u64 {
+        for (i, (f, r)) in out.iter_mut().zip(rows).enumerate() {
+            f.Offset = i as u64 * 17;
+            f.Footprint.Width = start + i as u32 + 1;
+            *r = start + i as u32 + 3;
+        }
+        u64::from(count) * 37 + 3
+    }
+
+    fn equal(a: &Footprints, b: &Footprints) {
+        assert_eq!(a.total, b.total);
+        assert_eq!(a.subresources, b.subresources);
+        let values = |f: &crate::texture::Part| {
+            let p = f.footprint.Footprint;
+            (f.mip, f.slice, f.rows, f.footprint.Offset, p.Format.0, p.Width, p.Height, p.Depth, p.RowPitch)
+        };
+        assert_eq!(a.parts.iter().map(values).collect::<Vec<_>>(), b.parts.iter().map(values).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn reused_scratch_preserves_all_ranges_alignment_and_subresources() {
+        for dimension in [D3D12_RESOURCE_DIMENSION_TEXTURE2D, D3D12_RESOURCE_DIMENSION_TEXTURE3D] {
+            for mips in [0, 1, 8] {
+                for slices in [0, 1, 6, 128] {
+                    for first in [0, 1, 7, 8, 99] {
+                        let d = D3D12_RESOURCE_DESC { Dimension: dimension, MipLevels: mips, DepthOrArraySize: slices, ..Default::default() };
+                        let mut before_calls = Vec::new();
+                        let before = legacy(&d, first, 2, |s, n, f, r| { before_calls.push((s, n)); query(s, n, f, r) });
+                        let mut after_calls = Vec::new();
+                        let after = footprints_with(&d, first, 2, |s, n, f, r| {
+                            after_calls.push((s, n));
+                            // A driver may leave unspecified outputs untouched. Match the
+                            // zero-initialized storage of the previous implementation.
+                            assert!(f.iter().all(|v| v.Offset == 0 && v.Footprint.Width == 0));
+                            assert!(r.iter().all(|&v| v == 0));
+                            query(s, n, f, r)
+                        });
+                        assert_eq!(before_calls, after_calls);
+                        equal(&before, &after);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn array_queries_share_the_same_live_scratch_storage() {
+        let d = D3D12_RESOURCE_DESC { Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D, MipLevels: 8, DepthOrArraySize: 128, ..Default::default() };
+        let mut storage = None;
+        let mut calls = 0;
+        footprints_with(&d, 2, 0, |s, n, f, r| {
+            let current = (f.as_ptr(), r.as_ptr(), f.len(), r.len());
+            if let Some(previous) = storage { assert_eq!(previous, current); }
+            storage = Some(current);
+            calls += 1;
+            query(s, n, f, r)
+        });
+        assert_eq!(calls, 128);
+    }
+
+    #[test]
+    fn selected_mips_do_not_reserve_omitted_metadata() {
+        let d = D3D12_RESOURCE_DESC { Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D, MipLevels: 8, DepthOrArraySize: 128, ..Default::default() };
+        for first in [0, 1, 6, 99] {
+            let before = legacy(&d, first, 0, query);
+            let after = footprints_with(&d, first, 0, query);
+            equal(&before, &after);
+            assert_eq!(before.parts.capacity(), 1024);
+            assert_eq!(before.subresources.capacity(), 1024);
+            assert_eq!(after.parts.capacity(), after.parts.len());
+            assert_eq!(after.subresources.capacity(), after.subresources.len());
+            if first == 6 {
+                assert_eq!(after.parts.capacity(), 256);
+                assert_eq!(after.subresources.capacity(), 256);
+                let bytes_per_slot = size_of::<crate::texture::Part>() + size_of::<u32>();
+                println!("footprint-metadata full_slots=1024 selected_slots=256 bytes_per_slot={bytes_per_slot} before_bytes={} after_bytes={}", 1024 * bytes_per_slot, 256 * bytes_per_slot);
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "manual CPU microbenchmark; synthetic footprint provider, not gameplay FPS"]
+    fn benchmark_footprint_scratch_reuse() {
+        use std::{hint::black_box, time::Instant};
+        for slices in [1, 6, 128] {
+            let d = D3D12_RESOURCE_DESC { Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D, MipLevels: 8, DepthOrArraySize: slices, ..Default::default() };
+            let mut old = Vec::new();
+            let mut new = Vec::new();
+            for round in 0..6 {
+                for candidate in [round % 2 == 0, round % 2 != 0] {
+                    let start = Instant::now();
+                    for _ in 0..5_000 {
+                        black_box(if candidate { footprints_with(black_box(&d), 2, 0, query) } else { legacy(black_box(&d), 2, 0, query) });
+                    }
+                    if candidate { new.push(start.elapsed().as_nanos()); } else { old.push(start.elapsed().as_nanos()); }
+                }
+            }
+            old.sort(); new.sort();
+            println!("footprint-scratch synthetic slices={slices} mips=8 first=2 iterations=5000 old_median_ns={} new_median_ns={} scratch_vec_constructions_before={} after=2; range_vec_before=1 after=0", old[3], new[3], 2 * slices);
+        }
+    }
 }
 
 /// The pieces of a texture's memory laid out as `layout` that hold its
