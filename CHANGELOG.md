@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.0.0-rc.1 - VODKA MSI V5 / VODKA LOW SPECS
+
+Edición comunitaria experimental basada en VODKA 0.9.0. Motor completo en este repositorio; mantiene F10 en español, telemetría, presupuestos MSI y perfiles. Integra selectivamente Tequila 0.5.2 con atribución por commit (ver docs/MSI-TEQUILA-AUDIT.md).
+
+Conserva formatos e identidades de shaders de VODKA 0.9.0; el salto desde RC4 puede reconstruir las entradas cambiadas por upstream. No borres la caché. Actualizaciones del motor manuales para proteger las modificaciones MSI.
+
+Sin copia del juego en el equipo de compilación: FPS, estabilidad prolongada, calidad visual y objetivo de 30 FPS reales pendientes de validación. Esta publicación no es una release estable ni una certificación de rendimiento.
+
 ## 0.9.0 - Smooth frame pacing, streaming improvements, live DLSS 5 controls and lighting fixes
 
 **Upgrade from v0.8.1.** Keep your existing shader cache and let the one-time shader update finish on first launch. Unchanged translations and driver pipelines stay warm. Compared with v0.8.1, the verified shader table has updated entries for **10,906 of 25,904 programs on NVIDIA** and **35 of 25,904 per AMD profile**. Both vendors receive road-headlight and ultrawide lighting fixes. The NVIDIA total includes 10,872 programs updated for clothing flicker. Three replacement shaders also change for specular color and local shadows.

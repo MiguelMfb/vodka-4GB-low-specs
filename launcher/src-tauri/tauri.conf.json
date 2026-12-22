@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "VODKA",
+  "productName": "VODKA LOW SPECS",
   "version": "0.9.0",
   "identifier": "app.skuza.vodka",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [{
       "label": "main",
       "create": false,
-      "title": "VODKA",
+      "title": "VODKA LOW SPECS",
       "decorations": false,
       "width": 1040,
       "height": 700,

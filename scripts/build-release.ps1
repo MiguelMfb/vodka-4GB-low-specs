@@ -527,8 +527,10 @@ $stage = Join-Path $dist ('.release-' + [guid]::NewGuid().ToString('N') + '.part
 $payload = Join-Path $stage $package
 $backup = Join-Path $stage 'previous'
 
-$rootFiles = @('vodka.exe', 'vodka-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md')
+$rootFiles = @('vodka.exe', 'vodka-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md', 'ATTRIBUTION.md')
 $subfolders = @{
+    'profiles' = '^MSI .+\.json$'
+    'presets' = '^(Combate|RC1)\.ini$'
     'linux' = '^((setup|run|common)\.sh|README\.md)$'
     'scripts' = '^get-runtimes\.ps1$'
     'licenses' = '^(Archivo-OFL|D3D12MA-(LICENSE|NOTICES)|NIS-LICENSE|VI-Ultrawide-CREDITS)\.txt$'
@@ -542,12 +544,20 @@ $copies = [ordered]@{
     'LICENSE' = 'LICENSE'
     'README.md' = 'README.md'
     'CHANGELOG.md' = 'CHANGELOG.md'
+    'ATTRIBUTION.md' = 'ATTRIBUTION.md'
     'scripts/get-runtimes.ps1' = 'scripts\get-runtimes.ps1'
     'licenses/Archivo-OFL.txt' = 'crates\larp-overlay\assets\OFL.txt'
     'licenses/D3D12MA-LICENSE.txt' = 'crates\larp-gpu\d3d12ma\LICENSE.txt'
     'licenses/D3D12MA-NOTICES.txt' = 'crates\larp-gpu\d3d12ma\NOTICES.txt'
     'licenses/NIS-LICENSE.txt' = 'crates\larp-gpu\src\nis\LICENSE.txt'
     'licenses/VI-Ultrawide-CREDITS.txt' = 'crates\larp-ultrawide\CREDITS.txt'
+}
+# Bundle the maintained portable profiles; never package a user's live config.
+foreach ($profile in Get-ChildItem -LiteralPath (Join-Path $repo 'profiles') -File -Filter 'MSI *.json') {
+    $copies["profiles/$($profile.Name)"] = "profiles\$($profile.Name)"
+}
+foreach ($preset in @('Combate.ini', 'RC1.ini')) {
+    $copies["presets/$preset"] = "presets\$preset"
 }
 
 # A release folder where someone installed runtimes or copied personal data is in use.
