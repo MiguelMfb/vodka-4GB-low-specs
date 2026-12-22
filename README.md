@@ -1,11 +1,11 @@
-# VODKA LOW SPECS · MSI V5 para Windows y RTX 3050 4 GB
+# VODKA LOW SPECS 0.9 para Windows y RTX 3050 4 GB
 
-[![Descargas del EXE MSI V5](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v5.0.0-msi-rc.1/VODKA-LOW-SPECS-MSI-V5.exe?label=EXE%20MSI%20V5&color=blue)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v5.0.0-msi-rc.1)
+[![Descargas del EXE VODKA LOW SPECS 0.9](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v5.0.0-msi-rc.1/VODKA-LOW-SPECS-MSI-V5.exe?label=EXE%20MSI%20V5&color=blue)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v5.0.0-msi-rc.1)
 [![Descargas totales de archivos](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargas%20de%20archivos&color=green)](docs/DESCARGAS.md)
 
-**VODKA LOW SPECS / VODKA MSI V5** es una edición comunitaria de VODKA 0.9.0 para Windows x64, Rust y DirectX 12, con ajustes de memoria gráfica y correcciones seleccionadas de Tequila 0.5.2. Mantenida por MiguelMfb bajo GPL-3.0-or-later.
+**VODKA LOW SPECS 0.9** es una edición comunitaria de VODKA 0.9.0 para Windows x64, Rust y DirectX 12, con ajustes de memoria gráfica y correcciones seleccionadas de Tequila 0.5.2. Mantenida por MiguelMfb bajo GPL-3.0-or-later.
 
-**[Descargar el EXE MSI V5](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v5.0.0-msi-rc.1/VODKA-LOW-SPECS-MSI-V5.exe)** · [Release RC1](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v5.0.0-msi-rc.1) · [Motor completo y compilación](https://github.com/MiguelMfb/vodka-4GB-low-specs/tree/engine/msi-v090-tequila052) · [Verificación de hashes](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v5.0.0-msi-rc.1/SHA256SUMS.txt)
+**[Descargar el EXE VODKA LOW SPECS 0.9](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v5.0.0-msi-rc.1/VODKA-LOW-SPECS-MSI-V5.exe)** · [Release RC1](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v5.0.0-msi-rc.1) · [Motor completo y compilación](https://github.com/MiguelMfb/vodka-4GB-low-specs/tree/engine/msi-v090-tequila052) · [Verificación de hashes](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v5.0.0-msi-rc.1/SHA256SUMS.txt)
 
 La publicación es una release normal de GitHub; el candidato **5.0.0-rc.1 sigue siendo experimental para jugar**. No hay una validación de partida ni una medición de 30 FPS reales. No incluye el juego. Los 4 GB de VRAM son un objetivo por debajo de los 8 GB recomendados upstream.
 
@@ -34,7 +34,7 @@ Los contadores reflejan descargas de archivos, no personas únicas. Incluyen rep
 
 ### ¿Qué es VODKA LOW SPECS?
 
-VODKA LOW SPECS, también llamado VODKA MSI V5, es una edición comunitaria de VODKA para Windows x64, escrita principalmente en Rust y basada en DirectX 12. Integra VODKA 0.9.0, personalizaciones MSI y correcciones seleccionadas de Tequila 0.5.2.
+VODKA LOW SPECS 0.9, es una edición comunitaria de VODKA para Windows x64, escrita principalmente en Rust y basada en DirectX 12. Integra VODKA 0.9.0, personalizaciones MSI y correcciones seleccionadas de Tequila 0.5.2.
 
 ### ¿Funciona con una NVIDIA RTX 3050 de 4 GB?
 
@@ -50,8 +50,12 @@ No. Debes aportar tu propia copia compatible. No se distribuyen archivos propiet
 
 ### ¿Se conserva mi instalación MSI 4.1?
 
-El EXE V5 instala el motor aparte y migra la configuración compatible. Conserva las rutas de datos y caché; el EXE antiguo sigue iniciando MSI 4.1. Revisa siempre los hashes de la misma release.
+El EXE del lanzador instala el motor aparte y migra la configuración compatible. Conserva las rutas de datos y caché; el EXE antiguo sigue iniciando MSI 4.1. Revisa siempre los hashes de la misma release.
 
 ### ¿Qué ofrece para equipos con poca VRAM?
 
 Presupuestos adaptativos de memoria, caché acotada de descripciones de texturas, recuperación de vistas y límites CBV, mejoras de DirectStorage y contabilidad de PSO. Mantiene F10 en español, perfiles, DLSS/XeSS y controles. El detalle y sus límites están en la auditoría del motor.
+
+## Hardware objetivo: 4 GB / 6 GB VRAM, 16 GB RAM o más
+
+[GPU portátiles, equipos, CPU y RAM: candidatos y límites](docs/HARDWARE.md). RTX 3050/3050 Ti/3060/4050 Laptop; ejemplos documentados y estado experimental, sin garantías de FPS.

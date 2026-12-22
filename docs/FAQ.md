@@ -4,7 +4,7 @@
 
 ### ¿Qué es VODKA LOW SPECS?
 
-VODKA LOW SPECS, también llamado VODKA MSI V5, es una edición comunitaria de VODKA para Windows x64, escrita principalmente en Rust y basada en DirectX 12. Integra VODKA 0.9.0, personalizaciones MSI y correcciones seleccionadas de Tequila 0.5.2.
+VODKA LOW SPECS 0.9, es una edición comunitaria de VODKA para Windows x64, escrita principalmente en Rust y basada en DirectX 12. Integra VODKA 0.9.0, personalizaciones MSI y correcciones seleccionadas de Tequila 0.5.2.
 
 ### ¿Funciona con una NVIDIA RTX 3050 de 4 GB?
 
@@ -20,7 +20,7 @@ No. Debes aportar tu propia copia compatible. No se distribuyen archivos propiet
 
 ### ¿Se conserva mi instalación MSI 4.1?
 
-El EXE V5 instala el motor aparte y migra la configuración compatible. Conserva las rutas de datos y caché; el EXE antiguo sigue iniciando MSI 4.1. Revisa siempre los hashes de la misma release.
+El EXE del lanzador instala el motor aparte y migra la configuración compatible. Conserva las rutas de datos y caché; el EXE antiguo sigue iniciando MSI 4.1. Revisa siempre los hashes de la misma release.
 
 ### ¿Qué ofrece para equipos con poca VRAM?
 
