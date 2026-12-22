@@ -1,10 +1,10 @@
 # Descargas de VODKA LOW SPECS
 
-[![Descargas del EXE LOW SPECS 0.9](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v0.9-low-specs-ui.1/VODKA-LOW-SPECS-0.9.exe?label=Descargas%20EXE%200.9&color=f58220&displayAssetName=false&cacheSeconds=300)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9-low-specs-ui.1)
+[![Descargas totales acumuladas](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargas%20totales&color=f58220&cacheSeconds=300)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases)
 
 Los indicadores consultan las estadísticas públicas de assets de GitHub Releases mediante Shields.io. Se actualizan automáticamente con caché; no son contadores instantáneos.
 
-- **EXE LOW SPECS 0.9:** descargas de `VODKA-LOW-SPECS-0.9.exe` en `v0.9-low-specs-ui.1`.
+- El botón del README descarga el EXE actual y muestra el **total acumulado de todos los archivos y versiones**, no solo las descargas de ese EXE.
 - **Total:** suma de descargas de archivos adjuntos de todas las releases, incluidos ZIP, fuentes, hashes y manifiestos.
 - Una persona puede descargar varias veces o varios archivos. Los bots y las verificaciones también pueden sumar. **No equivale a personas únicas, instalaciones ni jugadores activos.** GitHub no proporciona ese dato a partir de este contador.
 - Las descargas de comprobación de esta publicación están incluidas; no se descuentan ni se inventan usuarios.
