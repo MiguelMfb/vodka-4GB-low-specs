@@ -35,8 +35,6 @@ incrementan y los warmups descartados usan `RELEASED`. El muestreo atómico es
 aproximado durante una publicación concurrente, como los contadores existentes,
 y no se utiliza como presupuesto ni sincronización.
 
-## Optimización anterior de Tequila 0.5.1
-
 ## DirectStorage y descriptores
 
 | Donante | Decisión | Adaptación y límites |
