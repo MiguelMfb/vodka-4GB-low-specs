@@ -1481,13 +1481,22 @@ impl Lane {
 /// bounded scratch allowance. Larger bounce buffers still need admission
 /// control because Scratch's retention cap does not bound allocations.
 fn staging_bytes(request: &Request) -> u64 {
-    if request.options & MEMORY_SOURCE != 0
+    let source = if request.options & MEMORY_SOURCE != 0
         || (request.options & (ZLIB | BCPACK) == 0
             && request.source_size as usize <= scratch::RETAIN_CAP)
     {
         0
     } else {
         u64::from(request.source_size)
+    };
+    // Adapted from recompdev/tequila@5f62b8b3 (GPLv3). The source
+    // remains live while zlib fills the private BCPack intermediate.
+    if request.options & ZLIB != 0 && request.options & BCPACK != 0
+        && request.intermediate_size as usize > scratch::RETAIN_CAP
+    {
+        source + u64::from(request.intermediate_size)
+    } else {
+        source
     }
 }
 
@@ -3124,6 +3133,30 @@ mod queue_tests {
         assert_eq!(staging_bytes(&test_req(limit, 0)), 0);
         assert_eq!(staging_bytes(&test_req(limit + 1, 0)), u64::from(limit + 1));
         assert_eq!(staging_bytes(&test_req(limit, BCPACK)), u64::from(limit));
+    }
+
+    #[test]
+    fn oversized_two_stage_inflates_share_staging_even_for_borrowed_sources() {
+        let request = Request { intermediate_size: 12 << 20, ..test_req(1 << 20, ZLIB | 2) };
+        assert_eq!(staging_bytes(&request), 13 << 20);
+        assert_eq!(staging_bytes(&Request { options: ZLIB, ..request }), 1 << 20);
+        assert_eq!(staging_bytes(&Request { options: 2, ..request }), 1 << 20);
+        assert_eq!(staging_bytes(&Request { intermediate_size: 8 << 20, ..request }), 1 << 20);
+        let borrowed = Request { options: request.options | MEMORY_SOURCE, ..request };
+        let mut lanes = test_lanes(8 << 20);
+        lanes.lanes.insert(1, Lane::new(0, 8));
+        for req in [borrowed, request] {
+            lanes.lanes[&1].unsubmitted.lock().unwrap().push(Command::Read(QueuedRequest::new(req), None));
+        }
+        lanes.submit(1);
+        let first = lanes.start().unwrap();
+        assert_eq!(first.staging, 12 << 20);
+        assert!(lanes.start().is_none());
+        lanes.finish(&first, Err(E_OUTOFMEMORY));
+        let next = lanes.start().unwrap();
+        assert_eq!(next.staging, 13 << 20);
+        lanes.finish(&next, Ok(()));
+        assert_eq!(lanes.staged, 0);
     }
 
     #[test]
