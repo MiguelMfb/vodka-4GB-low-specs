@@ -3055,14 +3055,12 @@ impl PromotedStageCache {
         stage_ptr: usize,
         pso_raw: usize,
         compute: bool,
-        texture_writes_now: u64,
-        stage_moved_now: u64,
+        now: PromotedStageEpoch,
         content: Option<(&PromotedContentProbe<'_>, &ResolveOnce<'_>)>,
     ) -> bool {
         let tables = &pending.tables[..usize::from(pending.table_count)];
         if !pending.all_steady
-            || texture_writes_now != pending.epoch.texture_writes
-            || stage_moved_now != pending.epoch.stage_moved
+            || now != pending.epoch
             || !persistent_tables_unchanged(tables)
         {
             return false;
@@ -9700,8 +9698,18 @@ impl State {
                     stage_ptr,
                     pso_raw,
                     compute,
-                    list.texture_writes(),
-                    crate::descriptor::stage::moved(),
+                    PromotedStageEpoch {
+                        list_id: list.refresh_key().0,
+                        refresh_epoch: list.refresh_key().1,
+                        indirect_epoch: list.indirect_epoch(),
+                        stage_seq: crate::descriptor::stage::seq(),
+                        stage_moved: crate::descriptor::stage::moved(),
+                        published: crate::descriptor::stage::published(),
+                        texture_writes: list.texture_writes(),
+                        objects_emptied: self.seen.objects_emptied,
+                        live_serial: list_ctx.map_or(0, |_| self.live.serial()),
+                        heap_key: list_ctx.map_or(self.heaps[0], |c| c.2),
+                    },
                     content,
                 );
             }
@@ -19341,7 +19349,7 @@ mod tests {
         let epoch = cache.begin_stage(PromotedStageEpoch { list_id: 1, ..Default::default() });
         let (tables, n) = snapshot_promoted_slots(&[0], &roots, &slots, cache.transient_fill_gen).unwrap();
         let pending = PendingStage::new(epoch, tables, n);
-        assert!(cache.finish(&pending, 0, 5, 6, true, epoch.texture_writes, epoch.stage_moved, None));
+        assert!(cache.finish(&pending, 0, 5, 6, true, epoch, None));
         assert!(cache.lookup(5, 6, true, &roots, &slots).is_some());
         cache.begin_stage(PromotedStageEpoch { list_id: 1, refresh_epoch: 1, ..Default::default() });
         assert!(cache.lookup(5, 6, true, &roots, &slots).is_none());
@@ -21575,7 +21583,7 @@ mod promoted_stage_cache_tests {
             }
             let e = pending.epoch;
             assert_eq!(self.state.promoted_stage_cache.finish(
-                &pending, 0x33, 5, 6, false, e.texture_writes, e.stage_moved, Some((&probe, &inputs)),
+                &pending, 0x33, 5, 6, false, e, Some((&probe, &inputs)),
             ), steady);
             index
         }
@@ -21624,7 +21632,7 @@ mod promoted_stage_cache_tests {
             } else {
                 assert!(hit.is_none());
                 pending.push(PromotedStageArg { value: 0x1000, kind: Arg::Srv, param: 0 }, true);
-                assert!(cache.finish(&pending, 0, 5, 6, false, epoch.texture_writes, epoch.stage_moved, Some((&probe, &inputs))));
+                assert!(cache.finish(&pending, 0, 5, 6, false, epoch, Some((&probe, &inputs))));
                 assert!(cache.content.is_some());
             }
         }
@@ -21718,7 +21726,7 @@ mod promoted_stage_cache_tests {
                 _ => inputs.valid &= !(1 << 2),
             }
             f.state.promoted_stage_cache.finish(
-                &pending, 0, 5, 6, false, e.texture_writes, e.stage_moved, Some((&probe, &inputs)),
+                &pending, 0, 5, 6, false, e, Some((&probe, &inputs)),
             );
             assert!(f.state.promoted_stage_cache.content.is_none());
         }
@@ -21841,7 +21849,7 @@ mod promoted_stage_cache_tests {
         let mut pending = PendingStage::new(epoch, tables, 1);
         pending.push(PromotedStageArg { value: srv_val, param: 1, kind: Arg::Srv }, true);
         pending.push(PromotedStageArg { value: cbv_val, param: 2, kind: Arg::Cbv }, true);
-        assert!(cache.finish(&pending, shifts, stage_ptr, pso_raw, compute, epoch.texture_writes, epoch.stage_moved, None));
+        assert!(cache.finish(&pending, shifts, stage_ptr, pso_raw, compute, epoch, None));
         snap
     }
 
@@ -22297,8 +22305,7 @@ mod promoted_stage_cache_tests {
             0x5000,
             0x9000,
             false,
-            epoch.texture_writes,
-            epoch.stage_moved,
+            epoch,
             None,
         );
         (value, false, inserted)
@@ -22598,7 +22605,7 @@ mod promoted_stage_cache_tests {
     }
 
     #[test]
-    fn finish_refuses_changed_texture_writes_or_stage_moves() {
+    fn finish_refuses_epoch_changes_during_resolution() {
         let mut state = State::default();
         state.set_table_noted(false, 0, 0x2000, Some(0xAA));
         let epoch = make_epoch();
@@ -22607,9 +22614,23 @@ mod promoted_stage_cache_tests {
         tables[0] = snap;
         let pending = PendingStage::new(epoch, tables, 1);
         let cache = &mut state.promoted_stage_cache;
-        assert!(!cache.finish(&pending, 0, 0x5000, 0x9000, false, epoch.texture_writes + 1, epoch.stage_moved, None));
-        assert!(!cache.finish(&pending, 0, 0x5000, 0x9000, false, epoch.texture_writes, epoch.stage_moved + 1, None));
-        assert!(cache.finish(&pending, 0, 0x5000, 0x9000, false, epoch.texture_writes, epoch.stage_moved, None));
+        for change in [
+            |e: &mut PromotedStageEpoch| e.texture_writes += 1,
+            |e: &mut PromotedStageEpoch| e.stage_moved += 1,
+            |e: &mut PromotedStageEpoch| e.refresh_epoch += 1,
+            |e: &mut PromotedStageEpoch| e.indirect_epoch += 1,
+            |e: &mut PromotedStageEpoch| e.stage_seq += 1,
+            |e: &mut PromotedStageEpoch| e.published += 1,
+            |e: &mut PromotedStageEpoch| e.objects_emptied += 1,
+            |e: &mut PromotedStageEpoch| e.list_id += 1,
+            |e: &mut PromotedStageEpoch| e.live_serial += 1,
+            |e: &mut PromotedStageEpoch| e.heap_key += 1,
+        ] {
+            let mut changed = epoch;
+            change(&mut changed);
+            assert!(!cache.finish(&pending, 0, 0x5000, 0x9000, false, changed, None));
+        }
+        assert!(cache.finish(&pending, 0, 0x5000, 0x9000, false, epoch, None));
     }
 
     #[test]
@@ -22624,7 +22645,7 @@ mod promoted_stage_cache_tests {
         pending.push(arg, steady);
         let epoch = pending.epoch;
         assert!(!state.promoted_stage_cache.finish(
-            &pending, 0, 0x5000, 0x9000, false, epoch.texture_writes, epoch.stage_moved, None,
+            &pending, 0, 0x5000, 0x9000, false, epoch, None,
         ));
 
         let slot = state.table_srv_slot_cache.get_mut(&key).unwrap();
@@ -22809,7 +22830,7 @@ mod promoted_stage_cache_tests {
         table_only.push(PromotedStageArg { value: 0xAAA0, param: 1, kind: Arg::Table }, true);
         assert!(!table_only.tracks_indirect_epoch);
         assert!(state.promoted_stage_cache.finish(
-            &table_only, 0, 0x5000, 0x9000, false, base.texture_writes, base.stage_moved, None,
+            &table_only, 0, 0x5000, 0x9000, false, base, None,
         ));
 
         // Stage B: includes a CBV -> `tracks_indirect_epoch == true`.
@@ -22818,7 +22839,7 @@ mod promoted_stage_cache_tests {
         with_cbv.push(PromotedStageArg { value: 0xCCC0, param: 2, kind: Arg::Cbv }, true);
         assert!(with_cbv.tracks_indirect_epoch);
         assert!(state.promoted_stage_cache.finish(
-            &with_cbv, 0, 0x6000, 0x9000, false, base.texture_writes, base.stage_moved, None,
+            &with_cbv, 0, 0x6000, 0x9000, false, base, None,
         ));
 
         // Advancing `indirect_epoch` invalidates Stage B (CBV) while keeping Stage A (table-only) warm.
