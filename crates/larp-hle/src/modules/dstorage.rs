@@ -1140,8 +1140,9 @@ fn work(scheduler: &'static Scheduler, burst: bool, reader: usize, guard: bool) 
         // `Lanes::finish` publishes status completion (larp #5461).
         job.request.release_file();
         lanes = scheduler.lock();
-        lanes.finish(&job, result.map(drop));
-        scheduler.wake_staging(&mut lanes);
+        if lanes.finish(&job, result.map(drop)) {
+            scheduler.wake_staging(&mut lanes);
+        }
         if lanes.finished_waiters > 0 {
             scheduler.finished.notify_all();
         }
@@ -1324,7 +1325,8 @@ impl Lanes {
         self.staged -= std::mem::take(&mut job.staging);
     }
 
-    fn finish(&mut self, job: &Job, result: Result<(), HRESULT>) {
+    /// Whether completion freed staging and workers need to be woken.
+    fn finish(&mut self, job: &Job, result: Result<(), HRESULT>) -> bool {
         if !job.burst {
             self.busy_primaries -= 1;
         }
@@ -1337,6 +1339,10 @@ impl Lanes {
             lane.flush();
         }
         self.publish_pressure();
+        // Adapted from recompdev/tequila@e05e4e2 (GPLv3). A plain read,
+        // or a mip that returned staging before landing, frees none here.
+        // Preserve the wake until a completion really makes room.
+        job.staging != 0 && self.starved
     }
 
     /// Moves a queue's enqueued commands to the workers (on the title's
@@ -1369,12 +1375,12 @@ impl Lanes {
         // Reuse the lane's allocation across batches (larpcity/larp #1984).
         let mut batch = lane.unsubmitted.lock().unwrap_or_else(|e| e.into_inner());
         tracing::trace!(commands = batch.commands.len(), "dstorage: submit");
+        let before = lane.reads.len();
         for command in batch.commands.drain(..) {
             let seq = self.next_seq;
             self.next_seq += 1;
             match command {
                 Command::Read(request, into) => {
-                    lane.destinations.push(request.address_destination());
                     lane.reads.push_back((seq, request, submitted, into))
                 }
                 Command::Status(mut status) => {
@@ -1386,6 +1392,11 @@ impl Lanes {
         batch.destinations.clear();
         batch.limit = lane.room();
         drop(batch);
+        // Enqueue can fill the next batch while this one is indexed. The
+        // scheduler lock still excludes in-flight queries and workers.
+        for (_, request, ..) in lane.reads.range(before..) {
+            lane.destinations.push(request.address_destination());
+        }
         lane.flush();
         let (waiting, _) = self.publish_pressure();
         stats::depth(waiting);
@@ -1457,18 +1468,24 @@ impl Lane {
 
     /// Writes the status entries whose earlier reads have all finished.
     fn flush(&mut self) {
+        if self.statuses.is_empty() {
+            return;
+        }
+        // Reads start FIFO in one lane; running reads precede queued ones.
+        // Completing statuses cannot change either read front.
+        let first_read = self.running.first_key_value().map(|r| *r.0)
+            .or_else(|| self.reads.front().map(|r| r.0));
         while let Some(&(seq, _)) = self.statuses.front() {
-            let waiting = self.reads.front().map(|r| r.0);
-            if waiting.into_iter().chain(self.running.first_key_value().map(|r| *r.0)).any(|s| s < seq) {
+            if first_read.is_some_and(|s| s < seq) {
                 return;
             }
             let Some((_, status)) = self.statuses.pop_front() else {
                 return;
             };
-            let later = self.failures.split_off(&seq);
-            let first = std::mem::replace(&mut self.failures, later)
-                .into_values()
-                .next();
+            let first = self.failures.first_key_value().and_then(|(&s, &hr)| (s < seq).then_some(hr));
+            if first.is_some() {
+                self.failures = self.failures.split_off(&seq);
+            }
             status
                 .entry()
                 .store(first.unwrap_or(S_OK), Ordering::Release);
@@ -3168,6 +3185,40 @@ mod queue_tests {
     }
 
     #[test]
+    fn consecutive_statuses_report_only_their_own_reads_in_sequence_order() {
+        let mut lanes = test_lanes(STAGING);
+        let lane = Lane::new(0, 8);
+        let array: Array = Instance::create(
+            Object::new("dstorage status array", &STATUS_VTABLE),
+            StatusArray::new(3, false),
+        ).cast();
+        let results = || [0, 1, 2].map(|index| status_result(array, index));
+        let mut batch = lane.unsubmitted.lock().unwrap();
+        for (index, reads) in [2, 0, 1].into_iter().enumerate() {
+            // SAFETY: this test owns the array for the entire queued sequence.
+            assert!(unsafe { &*array }.state.begin(index));
+            for _ in 0..reads {
+                batch.push(Command::Read(QueuedRequest::new(test_req(64, ZLIB)), None));
+            }
+            add_ref_instance(array);
+            batch.push(Command::Status(Status { array, index: index as u32, submitted: Stamp::now() }));
+        }
+        drop(batch);
+        lanes.lanes.insert(1, lane);
+        assert!(lanes.submit(1));
+        let first = lanes.start().unwrap();
+        let second = lanes.start().unwrap();
+        let last = lanes.start().unwrap();
+        lanes.finish(&last, Err(INVALID_DATA));
+        lanes.finish(&second, Err(INVALID_DATA));
+        assert_eq!(results(), [E_PENDING; 3]);
+        lanes.finish(&first, Err(E_OUTOFMEMORY));
+        assert_eq!(results(), [E_OUTOFMEMORY, S_OK, INVALID_DATA]);
+        assert!(lanes.lanes[&1].failures.is_empty());
+        assert_eq!(release(array), 0);
+    }
+
+    #[test]
     fn plain_reads_do_not_block_decode_and_large_reads_release_staging_on_failure() {
         let mut lanes = test_lanes(8 << 20);
         lanes.lanes.insert(1, Lane::new(0, 8));
@@ -3187,9 +3238,14 @@ mod queue_tests {
         lanes.release_staging(&mut compressed);
         let large = lanes.start().unwrap();
         assert_eq!(lanes.staged, 9 << 20);
-        lanes.finish(&large, Err(END_OF_FILE));
-        lanes.finish(&plain, Ok(()));
-        lanes.finish(&compressed, Ok(()));
+        push_read(&mut lanes, 1, 1 << 20);
+        assert!(lanes.start().is_none());
+        assert!(!lanes.finish(&plain, Ok(())));
+        assert!(!lanes.finish(&compressed, Ok(())));
+        assert!(lanes.starved);
+        assert!(lanes.finish(&large, Err(END_OF_FILE)));
+        let resumed = lanes.start().unwrap();
+        lanes.finish(&resumed, Ok(()));
         assert_eq!(lanes.staged, 0);
         assert_eq!(staging_bytes(&test_req(6 << 20, MEMORY_SOURCE)), 0);
         assert_eq!(staging_bytes(&test_req(6 << 20, MEMORY_SOURCE | ZLIB)), 0);
