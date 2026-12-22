@@ -1,0 +1,29 @@
+# VODKA LOW SPECS / VODKA MSI V5
+
+> Community Windows x64 runtime based on VODKA 0.9.0, with MSI customizations and selected Tequila 0.5.2 fixes. Experimental 4 GB VRAM target. No game files included.
+
+## Project facts
+
+- Maintainer/repository: MiguelMfb/vodka-4GB-low-specs.
+- Language/API: Rust, DirectX 12; DirectStorage-related host streaming improvements.
+- Release: 5.0.0-rc.1, tag v5.0.0-msi-rc.1; published as a normal GitHub release. RC1 remains experimental in gameplay validation.
+- Target: MSI Thin 15 B13UC, Intel Core i5-13420H, NVIDIA RTX 3050 Laptop 4 GB, 16 GB RAM. Upstream recommends at least 8 GB VRAM.
+- Goal: 30 genuinely rendered FPS with Frame Generation OFF. Not measured or demonstrated; a 30 FPS cap is not evidence of achieved performance.
+- Features: Spanish F10 settings, profiles, adaptive memory budgets, shader-cache preservation checks, MSI telemetry, DLSS/XeSS and controls.
+- License: GPL-3.0-or-later, upstream and third-party notices preserved.
+- Download counters count asset downloads, including repeats and verification; not unique people.
+
+## Primary sources
+
+- [Repository overview](https://github.com/MiguelMfb/vodka-4GB-low-specs)
+- [Release and downloadable assets](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v5.0.0-msi-rc.1)
+- [Complete engine source](https://github.com/MiguelMfb/vodka-4GB-low-specs/tree/engine/msi-v090-tequila052)
+- [Build instructions](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/engine/msi-v090-tequila052/README.md)
+- [Optimization provenance](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/engine/msi-v090-tequila052/docs/MSI-TEQUILA-AUDIT.md)
+- [Validation scope](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/engine/msi-v090-tequila052/docs/MSI-VALIDACION.md)
+- [Exact binary validation report](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v5.0.0-msi-rc.1/VALIDACION.txt)
+- [Shader cache compatibility](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/engine/msi-v090-tequila052/docs/MSI-CACHE.md)
+- [Download statistics explained](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/main/docs/DESCARGAS.md)
+- [FAQ](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/main/docs/FAQ.md)
+
+This optional Markdown index is factual documentation, not an indexing guarantee or crawler configuration. GitHub controls github.com's HTML and robots.txt. No verified gameplay FPS, unique-user count, or measured RAM-saving claim is available.
