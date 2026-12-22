@@ -3268,7 +3268,7 @@ pub(crate) fn check_fed_cbv_scaling(list: &HostList) {
     let mut bind = |address: usize| {
         let input = ResolvedInput { decoded: Some(DecodedRecord::Constant(address as u64, 256)), bytes: None };
         let mut steady = true;
-        let gpu = state.promoted_cbv_gpu_tracked(list, false, 0, 0, Some(input), &mut steady).unwrap();
+        let gpu = state.promoted_cbv_gpu_tracked(list, false, 0, 0, Some(input), &[], &mut steady).unwrap();
         assert_ne!(gpu, 0);
         assert!(gpu.is_multiple_of(256));
         steady
@@ -3312,6 +3312,26 @@ unsafe fn zero_cbv_tail(to: *mut u8, copy_len: usize, need: usize) {
 
 fn cbv_upload_fits(gpu: u64, block_left: u64, len: u64) -> bool {
     gpu.is_multiple_of(256) && block_left >= len.next_multiple_of(256)
+}
+
+/// A fixed offset can be inside the 64 KiB root window but outside this
+/// draw's descriptor. The table metadata uses dwords, eight per entry.
+fn fixed_cbv_padding(reads: &[(u8, u32, u32, u32)], slot: u8, entry: u32, size: u32) -> Option<u64> {
+    let dword = entry.checked_mul(8)?;
+    let &(_, _, end, _) = reads.iter().find(|r| (r.0, r.1) == (slot, dword))?;
+    (end > size && end <= 0x1_0000).then(|| u64::from(end).next_multiple_of(256))
+}
+
+#[test]
+fn promoted_cbv_padding_follows_the_bound_view_and_fixed_read_end() {
+    let reads = [(1, 16, 16, 0), (2, 8, 256, 0), (2, 16, 260, 0), (2, 24, 65536, 0)];
+    assert_eq!(fixed_cbv_padding(&reads, 2, 2, 256), Some(512));
+    assert_eq!(fixed_cbv_padding(&reads, 2, 2, 260), None);
+    assert_eq!(fixed_cbv_padding(&reads, 2, 1, 16), Some(256));
+    assert_eq!(fixed_cbv_padding(&reads, 1, 2, 16), None);
+    assert_eq!(fixed_cbv_padding(&reads, 2, 3, 32), Some(65536));
+    assert_eq!(fixed_cbv_padding(&reads, 2, 4, 32), None);
+    assert_eq!(fixed_cbv_padding(&reads, 2, u32::MAX, 16), None);
 }
 
 #[test]
@@ -9677,7 +9697,7 @@ impl State {
                             (idx < 32 && cbv_valid & (1u32 << idx) != 0).then(|| ResolvedInput::of(cbv_records[idx]))
                         });
                         let Ok(gpu) =
-                            self.promoted_cbv_gpu_tracked(list, compute, table_slot, entry, pre_read, &mut steady)
+                            self.promoted_cbv_gpu_tracked(list, compute, table_slot, entry, pre_read, &t.host.constant_reads, &mut steady)
                         else {
                             return false;
                         };
@@ -12079,7 +12099,36 @@ impl State {
     #[cfg(test)]
     fn promoted_cbv_gpu(&mut self, list: &HostList, compute: bool, table_slot: u8, entry: u32) -> Result<u64, UploadUnavailable> {
         let mut steady = true;
-        self.promoted_cbv_gpu_tracked(list, compute, table_slot, entry, None, &mut steady)
+        self.promoted_cbv_gpu_tracked(list, compute, table_slot, entry, None, &[], &mut steady)
+    }
+
+    /// Padding must retain VODKA's frame snapshot and upload-block bounds.
+    /// Adapted from recompdev/tequila 24d09388 (GPL-3.0-or-later).
+    fn padded_promoted_cbv(&mut self, list: &HostList, address: u64, len: u64, need: u64) -> Result<u64, UploadUnavailable> {
+        if let Some(shadow) = crate::heapfeed::copy_holding(address, len) {
+            hold_fed_once(&mut self.fed_held, list, shadow, address, len, Who::TableCbv);
+            let route = fed_cbv_copy(
+                crate::heapfeed::touches_cards_own(address, len),
+                || promoted_mirror_source(list, address, len),
+                || crate::regions::in_execute_read(address as usize, len as usize),
+            );
+            match route {
+                FedCbvCopy::GpuWritten => return list.card_srv_padded(shadow, address, len, need).ok_or(UploadUnavailable),
+                FedCbvCopy::FrameSnapshot => return list.prelude_card_snapshot(shadow, address, len, need).ok_or(UploadUnavailable),
+                FedCbvCopy::TransientFill => (),
+            }
+        }
+        let copy_len = if self.in_upload_block(address) {
+            self.upload_view_left(list, address).ok_or(UploadUnavailable)?.2.min(len)
+        } else {
+            if let Some(shadow) = self.promoted_constant_shadow(list, address, len)? {
+                return list.card_srv_padded(shadow, address, len, need).ok_or(UploadUnavailable);
+            }
+            len
+        };
+        let (gpu, to) = cbv_scratch(list, need, copy_len).ok_or(UploadUnavailable)?;
+        list.defer_fill(to, address as *const u8, copy_len as usize, crate::host::StepFrom::FillTable);
+        Ok(gpu)
     }
 
     fn promoted_cbv_gpu_tracked(
@@ -12089,6 +12138,7 @@ impl State {
         table_slot: u8,
         entry: u32,
         pre_read: Option<ResolvedInput>,
+        reads: &[(u8, u32, u32, u32)],
         steady_out: &mut bool,
     ) -> Result<u64, UploadUnavailable> {
         let input = match pre_read {
@@ -12115,8 +12165,14 @@ impl State {
         if address == 0 || size == 0 {
             return Ok(crate::shadow::zeros().unwrap_or(0));
         }
-        let range = (address, size);
         let len = u64::from(size);
+        // A root CBV has no descriptor bounds. Keep the shader's fixed
+        // read extent zero-filled without reusing a shorter shader's cache.
+        if let Some(need) = fixed_cbv_padding(reads, table_slot, entry, size) {
+            *steady_out = false;
+            return self.padded_promoted_cbv(list, address, len, need);
+        }
+        let range = (address, size);
         if let Some(shadow) = crate::heapfeed::copy_holding(address, len) {
             hold_fed_once(&mut self.fed_held, list, shadow, address, len, Who::TableCbv);
             let gpu = shadow.gpu(address);
@@ -12328,7 +12384,7 @@ impl State {
                     self.prepare_cbv_cache(list.refresh_key(), list.indirect_epoch(), crate::descriptor::stage::buffer_seq());
                     inc_promoted_srv(7);
                     return Ok((
-                        self.promoted_cbv_gpu_tracked(list, compute, table_slot, entry, Some(input), steady_out)?,
+                        self.promoted_cbv_gpu_tracked(list, compute, table_slot, entry, Some(input), &[], steady_out)?,
                         0,
                     ));
                 }
