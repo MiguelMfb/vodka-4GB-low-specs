@@ -2266,10 +2266,10 @@ mod tests {
         LOCAL_STORE.set(None);
         assert_eq!(store.dropped.load(Relaxed), 1);
         assert_eq!(store.pending.load(Relaxed), 4);
-        assert_eq!(active.bytes.data, [1; 4]);
+        assert_eq!(&*active.bytes.data, &[1; 4]);
         drop(active);
         wanted(8).put(store.keep(&[3; 4]).unwrap());
-        assert_eq!(store.queue.lock().unwrap().pop_front().unwrap().bytes.data, [3; 4]);
+        assert_eq!(&*store.queue.lock().unwrap().pop_front().unwrap().bytes.data, &[3; 4]);
         assert_eq!(store.pending.load(Relaxed), 0);
     }
 
