@@ -1178,9 +1178,15 @@ fn append_batch(
     write_buf: &mut Vec<u8>,
     index_buf: &mut Vec<u8>,
 ) -> std::io::Result<()> {
+    #[cfg(not(test))]
+    let disk_free = super::super::storage::disk_free;
+    // Round-trip fixtures need capacity independent of the host's free disk.
+    // Pressure/failure tests inject their explicit samples through append_batch_with.
+    #[cfg(test)]
+    let disk_free = |_: &Path| 1u64 << 50;
     append_batch_with(
         store, files, batch, write_buf, index_buf,
-        super::super::storage::disk_free, write_all_at,
+        disk_free, write_all_at,
     )
 }
 
