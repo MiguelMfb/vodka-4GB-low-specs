@@ -6,12 +6,9 @@
 
 Motor comunitario basado en VODKA 0.9.0, con ajustes de memoria, streaming y un lanzador en español.
 
-[![Descargar EXE](https://img.shields.io/badge/Descargar-EXE_Windows_x64-f58220?style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9-low-specs-ui.1/VODKA-LOW-SPECS-0.9.exe)
-[![Release](https://img.shields.io/badge/Versión-LOW_SPECS_0.9-30363d?style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9-low-specs-ui.1)
-[![GPL](https://img.shields.io/badge/Licencia-GPL_3.0_or_later-30363d?style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/engine/msi-v090-tequila052/LICENSE)
+[![Descargar EXE](https://img.shields.io/badge/Descargar-EXE_Windows_x64-f58220?style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9-low-specs-ui.1/VODKA-LOW-SPECS-0.9.exe) [![Release](https://img.shields.io/badge/Versión-LOW_SPECS_0.9-30363d?style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9-low-specs-ui.1) [![GPL](https://img.shields.io/badge/Licencia-GPL_3.0_or_later-30363d?style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/engine/msi-v090-tequila052/LICENSE)
 
-[![Descargas del EXE](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v0.9-low-specs-ui.1/VODKA-LOW-SPECS-0.9.exe?label=Descargas%20del%20EXE&color=f58220)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9-low-specs-ui.1)
-[![Descargas totales](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargas%20de%20archivos&color=blue)](docs/DESCARGAS.md)
+[![Descargas del EXE](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v0.9-low-specs-ui.1/VODKA-LOW-SPECS-0.9.exe?label=Descargas%20del%20EXE&color=f58220)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9-low-specs-ui.1) [![Descargas totales](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargas%20de%20archivos&color=blue)](docs/DESCARGAS.md)
 
 [Rendimiento](#rendimiento-del-video) · [Hardware](#hardware) · [Cambios](#cambios) · [Interfaz](#interfaz) · [Instalación](#instalacion) · [Compilación](#compilacion) · [Créditos](#creditos)
 
