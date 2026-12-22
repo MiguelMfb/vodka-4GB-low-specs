@@ -16,6 +16,14 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("VODKA LOW SPECS 0.9 - 6 GB / 4 GB VRAM specs")]
 
 static class Starter {
+    internal static string LegacyDirectory(string root) {
+        string legacy = Path.Combine(root, "VODKA 4GB Low Specs", "MSI-4.1");
+        foreach (string name in new[] { "MSI-V5", "LOW-SPECS-0.9" }) {
+            string candidate = Path.Combine(root, "VODKA 4GB Low Specs", name);
+            if (File.Exists(Path.Combine(candidate, "launcher-config.json"))) legacy = candidate;
+        }
+        return legacy;
+    }
     const string DefaultProfile = "MSI V5 - 30 FPS sin FG";
     static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
     static JavaScriptSerializer Json() { return new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 }; }
@@ -177,11 +185,7 @@ static class Starter {
             if (selftest) { InstallerTests.Run(); return 0; }
             string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             if (String.IsNullOrWhiteSpace(root)) throw new IOException("Falta LocalAppData.");
-            string legacy = Path.Combine(root, "VODKA 4GB Low Specs", "MSI-4.1");
-            string previous = Path.Combine(root, "VODKA 4GB Low Specs", "MSI-V5");
-            if (File.Exists(Path.Combine(previous, "launcher-config.json"))) legacy = previous;
-            string lowSpecs = Path.Combine(root, "VODKA 4GB Low Specs", "LOW-SPECS-0.9");
-            if (File.Exists(Path.Combine(lowSpecs, "launcher-config.json"))) legacy = lowSpecs;
+            string legacy = LegacyDirectory(root);
             string destination = Path.Combine(root, "VODKA 4GB Low Specs", "LOW-SPECS-0.9-RC2");
             if (verify) {
                 destination = testDirectory ?? Path.Combine(Path.GetTempPath(), "VODKA-V5-Check-" + Guid.NewGuid().ToString("N"));

@@ -15,6 +15,17 @@ static class InstallerTests {
         Directory.CreateDirectory(root);
         // Fixture artifacts are retained in this unique temp root for inspection.
         try {
+            string migrationRoot = Path.Combine(root, "migration-selection");
+            string selected = Path.Combine(migrationRoot, "VODKA 4GB Low Specs", "MSI-4.1");
+            Check(Starter.LegacyDirectory(migrationRoot) == selected, "legacy fallback");
+            foreach (string version in new[] { "MSI-V5", "LOW-SPECS-0.9" }) {
+                selected = Path.Combine(migrationRoot, "VODKA 4GB Low Specs", version);
+                Directory.CreateDirectory(selected);
+                // A folder alone must not win over a usable earlier configuration.
+                Check(Starter.LegacyDirectory(migrationRoot) != selected, "empty folder ignored");
+                File.WriteAllText(Path.Combine(selected, "launcher-config.json"), "{}");
+                Check(Starter.LegacyDirectory(migrationRoot) == selected, "newest config wins");
+            }
             string old = Path.Combine(root, "MSI-4.1"), fresh = Path.Combine(root, "fresh"), migrated = Path.Combine(root, "migrated");
             Starter.Install(fresh, old);
             string freshConfig = Path.Combine(fresh, "launcher-config.json");
