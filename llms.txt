@@ -6,7 +6,7 @@
 
 - Maintainer/repository: MiguelMfb/vodka-4GB-low-specs.
 - Language/API: Rust, DirectX 12; DirectStorage-related host streaming improvements.
-- Release: 5.0.0-rc.1, tag v5.0.0-msi-rc.1; published as a normal GitHub release. RC1 remains experimental in gameplay validation.
+- Product release: VODKA LOW SPECS 0.9, tag v0.9-low-specs-ui.1. Internal package version 5.0.0-rc.1 is retained for compatibility. Experimental in gameplay validation.
 - Target: MSI Thin 15 B13UC, Intel Core i5-13420H, NVIDIA RTX 3050 Laptop 4 GB, 16 GB RAM. Upstream recommends at least 8 GB VRAM.
 - Goal: 30 genuinely rendered FPS with Frame Generation OFF. Not measured or demonstrated; a 30 FPS cap is not evidence of achieved performance.
 - Features: Spanish F10 settings, profiles, adaptive memory budgets, shader-cache preservation checks, MSI telemetry, DLSS/XeSS and controls.
@@ -16,17 +16,17 @@
 ## Primary sources
 
 - [Repository overview](https://github.com/MiguelMfb/vodka-4GB-low-specs)
-- [Release and downloadable assets](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v5.0.0-msi-rc.1)
+- [Release and downloadable assets](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9-low-specs-ui.1)
 - [Complete engine source](https://github.com/MiguelMfb/vodka-4GB-low-specs/tree/engine/msi-v090-tequila052)
 - [Build instructions](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/engine/msi-v090-tequila052/README.md)
 - [Optimization provenance](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/engine/msi-v090-tequila052/docs/MSI-TEQUILA-AUDIT.md)
 - [Validation scope](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/engine/msi-v090-tequila052/docs/MSI-VALIDACION.md)
-- [Exact binary validation report](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v5.0.0-msi-rc.1/VALIDACION.txt)
+- [Exact binary validation report](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9-low-specs-ui.1/VALIDACION-0.9.txt)
 - [Shader cache compatibility](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/engine/msi-v090-tequila052/docs/MSI-CACHE.md)
 - [Download statistics explained](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/main/docs/DESCARGAS.md)
 - [FAQ](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/main/docs/FAQ.md)
 
-This optional Markdown index is factual documentation, not an indexing guarantee or crawler configuration. GitHub controls github.com's HTML and robots.txt. No verified gameplay FPS, unique-user count, or measured RAM-saving claim is available.
+This optional Markdown index is factual documentation, not an indexing guarantee or crawler configuration. GitHub controls github.com's HTML and robots.txt. No verified current-build gameplay benchmark, unique-user count, or measured RAM-saving claim is available.
 
 ## Hardware facts
 
@@ -35,3 +35,9 @@ Product: VODKA LOW SPECS 0.9. Optimized memory policies target 4 GB / 6 GB dedic
 [Hardware matrix with manufacturer sources and limitations](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/main/docs/HARDWARE.md)
 
 [Implementation changes vs stock VODKA 0.9.0 and unmeasured FPS impact](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/main/docs/DIFERENCIAS-0.9.md)
+
+## User-supplied historical gameplay clip
+
+Custom VODKA 0.9.0-rc.4 with Frame Generation ON, not the current LOW SPECS build. Selected gameplay samples: 37 displayed / 19 real FPS at 29.004 s; 36 / 18 at 30 s. Internal 736x416 to 1280x720, DLSS 2x. These are selected peaks, not averages or A/B gains; exclude the 59 FPS pause-menu reading.
+
+[Video provenance, counter-only crops and limitations](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/main/docs/PRUEBA-VIDEO.md)

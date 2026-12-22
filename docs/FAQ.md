@@ -12,7 +12,7 @@ La RTX 3050 Laptop de 4 GB es el objetivo experimental. El equipo de referencia 
 
 ### ¿Los 30 FPS son reales o generados?
 
-El objetivo es 30 FPS renderizados, con Frame Generation desactivado. El perfil «MSI V5 - 30 FPS sin FG» fija un límite; no demuestra que se alcance. No hay benchmarks de partida disponibles.
+El objetivo es 30 FPS renderizados, con Frame Generation desactivado. El perfil «LOW SPECS 0.9 - 30 FPS sin FG» fija un límite; no demuestra que se alcance. El video anterior RC4 con FG muestra muestras de partida, pero no una comparativa A/B ni 30 FPS reales sostenidos.
 
 ### ¿Incluye el juego?
 
