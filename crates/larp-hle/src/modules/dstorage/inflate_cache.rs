@@ -438,7 +438,7 @@ impl Miss {
         let releases = RELEASES.load(Relaxed);
         let mut data = match take_spare(size, limit) {
             Some(data) => data,
-            None => allocate_output(request, Vec::try_reserve_exact, release_decoded)?,
+            None => allocate_output(request, Vec::try_reserve_exact, super::release_caches)?,
         };
         // #820/#827: a decoder may have written part of a block when it
         // fails, with no reliable byte count. Keep the same source alive

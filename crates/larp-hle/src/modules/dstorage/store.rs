@@ -327,6 +327,15 @@ fn current_store() -> Option<&'static Store> {
     STORE.get()
 }
 
+/// Discard only optional copies waiting for the disk writer. Reservations
+/// for its active batch and destinations in progress stay owned by them.
+pub(super) fn release_queued() {
+    let Some(store) = current_store() else { return };
+    let discarded = std::mem::take(&mut *store.queue.lock().unwrap_or_else(|e| e.into_inner()));
+    store.dropped.fetch_add(discarded.len() as u64, Relaxed);
+    drop(discarded);
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ZlibStore {
     On,
@@ -2240,6 +2249,28 @@ mod tests {
             path: file.path.clone(),
             bytes: FIXTURE.keep(payload).expect("reserve fixture payload"),
         }
+    }
+
+    #[test]
+    fn pressure_discards_waiting_copies_without_disabling_writes() {
+        static LOCAL: LazyLock<Store> = LazyLock::new(|| Store::new(Path::new(""), u64::MAX));
+        let store = &*LOCAL;
+        let file = fake_file("textures.rpf");
+        let wanted = |offset| Wanted { key: fake_key(&file, offset, 4), file: &file };
+        wanted(0).put(store.keep(&[1; 4]).unwrap());
+        let active = store.queue.lock().unwrap().pop_front().unwrap();
+        wanted(4).put(store.keep(&[2; 4]).unwrap());
+        LOCAL_STORE.set(Some(store));
+        release_queued();
+        release_queued();
+        LOCAL_STORE.set(None);
+        assert_eq!(store.dropped.load(Relaxed), 1);
+        assert_eq!(store.pending.load(Relaxed), 4);
+        assert_eq!(active.bytes.data, [1; 4]);
+        drop(active);
+        wanted(8).put(store.keep(&[3; 4]).unwrap());
+        assert_eq!(store.queue.lock().unwrap().pop_front().unwrap().bytes.data, [3; 4]);
+        assert_eq!(store.pending.load(Relaxed), 0);
     }
 
     #[test]

@@ -2370,6 +2370,14 @@ fn note_transient_retry(error: &std::io::Error) {
     }
 }
 
+/// Release optional copies, preserving active reads and the writer's batch.
+/// Adapted from recompdev/tequila@5f62b8b3 (GPLv3).
+#[cold]
+fn release_caches() {
+    store::release_queued();
+    inflate_cache::release_decoded();
+}
+
 /// The range has already been checked against the file length. Report the
 /// actual prefix read on error, never the size of the allocated buffer.
 #[inline]
@@ -2378,7 +2386,7 @@ fn read_exact_at(file: &std::fs::File, out: &mut [u8], offset: u64) -> Result<()
         out,
         offset,
         |buf, at| file.seek_read(buf, at),
-        inflate_cache::release_decoded,
+        release_caches,
         std::thread::sleep,
     )
 }

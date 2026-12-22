@@ -51,11 +51,11 @@ impl Scratch {
     }
 
     fn take(slot: Slot, len: usize) -> Result<Self, TryReserveError> {
-        Self::take_recovering(slot, len, Vec::try_reserve_exact, super::inflate_cache::release_decoded)
+        Self::take_recovering(slot, len, Vec::try_reserve_exact, super::release_caches)
     }
 
-    // Adapted from recompdev/tequila@5f62b8b3 (GPLv3). VODKA has no
-    // optional disk-store write queue; reclaim only decoded and idle buffers.
+    // Adapted from recompdev/tequila@5f62b8b3 (GPLv3). Reclaim optional
+    // cache copies and idle buffers while keeping active nested sources.
     fn take_recovering(
         slot: Slot,
         len: usize,
