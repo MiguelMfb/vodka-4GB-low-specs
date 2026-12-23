@@ -38,8 +38,7 @@ Menú en español (**F10**), perfiles optimizados para poca memoria y **100 % co
 | Versión | Estado | Para quién es | Descarga |
 | :--- | :--- | :--- | :--- |
 | **`0.9.1` · MSI 4.5** | **Estable (Recomendada)** | Para jugar hoy con estabilidad probada sobre la base oficial VODKA `v0.9.1`. | [VODKA-LOW-SPECS-0.9.1.exe](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.1-low-specs/VODKA-LOW-SPECS-0.9.1.exe) |
-| **`0.9.2 RC2` · MSI 4.7** | **Pre-release recomendada para pruebas** | Auditoría **Multiport** (JAXE, Clancy, Daru, `larp-mb`, Tequila, Leila) + fixes **VODKA `v0.9.2`**, **UI Vice rosa** y **0 rebuilds de shaders**. | [VODKA-LOW-SPECS-0.9.2-RC2.exe](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.2-low-specs-rc.2/VODKA-LOW-SPECS-0.9.2-RC2.exe) |
-| **`0.9.2 RC1` · MSI 4.6** | Pre-release anterior | Primera versión con **UI estilo Vice City** (icono "V" rosa) y Fase 1 de memoria (`MSI_MEMORY_PHASE1=1`). | [VODKA-LOW-SPECS-0.9.2-RC1.exe](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.2-low-specs-rc.1/VODKA-LOW-SPECS-0.9.2-RC1.exe) |
+| **`0.9.2 RC2` · MSI 4.7** | **Pre-release recomendada para pruebas** | **Todo incluido:** Fase 1 de memoria (RC1), auditoría **Multiport** (JAXE, Clancy, Daru, `larp-mb`, Tequila, Leila), fixes **VODKA `v0.9.2`**, **UI Vice rosa** y **0 rebuilds de shaders**. | [VODKA-LOW-SPECS-0.9.2-RC2.exe](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.2-low-specs-rc.2/VODKA-LOW-SPECS-0.9.2-RC2.exe) |
 
 <details>
 <summary><strong>Cómo probar o revertir las opciones experimentales de RC2</strong></summary>
