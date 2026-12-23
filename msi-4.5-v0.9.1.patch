@@ -1,0 +1,1051 @@
+diff --git a/apps/larp/build.rs b/apps/larp/build.rs
+index bf8c9d18..4d687b01 100644
+--- a/apps/larp/build.rs
++++ b/apps/larp/build.rs
+@@ -37,6 +37,12 @@ fn main() {
+         println!("cargo:rustc-link-arg-bins=/EXPORT:D3D12SDKVersion,DATA");
+         println!("cargo:rustc-link-arg-bins=/EXPORT:D3D12SDKPath,DATA");
+     }
++    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu")
++        && std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
++        let def = PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("agility.def");
++        std::fs::write(&def, "EXPORTS\nD3D12SDKVersion DATA\nD3D12SDKPath DATA\n").unwrap();
++        println!("cargo:rustc-link-arg-bins={}", def.display());
++    }
+     replacements();
+     build_id();
+ }
+@@ -125,8 +131,8 @@ fn compile(dxc: &Path, from: &Path, to: &Path, profile: &str, opt: &str) -> Resu
+ fn stage_replacements(out: &Path, built: &[PathBuf]) {
+     let cargo_out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
+     // <profile>/build/larp-<hash>/out
+-    let Some(bin) = cargo_out.ancestors().nth(2)
+-        .filter(|p| p.ends_with("build")).and_then(Path::parent) else {
++    let Some(bin) = cargo_out.ancestors().take(4)
++        .find(|p| p.ends_with("build")).and_then(Path::parent) else {
+         println!("cargo:warning=Cannot locate the profile folder from {}", cargo_out.display());
+         return;
+     };
+diff --git a/crates/larp-gpu/src/cardmem.rs b/crates/larp-gpu/src/cardmem.rs
+index ca67188b..97e3f352 100644
+--- a/crates/larp-gpu/src/cardmem.rs
++++ b/crates/larp-gpu/src/cardmem.rs
+@@ -215,6 +215,11 @@ pub(crate) fn sample_id() -> u64 {
+     SAMPLE.load(Relaxed)
+ }
+ 
++// Diagnostics must never wait on a DXGI budget refresh in the present path.
++pub(crate) fn msi_cached_figures() -> Option<Figures> {
++    LOOK.try_lock().ok().and_then(|state| state.figures)
++}
++
+ static LOOK: Mutex<Look> = Mutex::new(Look {
+     frame: 0, at: None, figures: None, heaps: 0, slabs: 0, placed: 0, over_since: None, margin_since: None,
+ });
+diff --git a/crates/larp-gpu/src/draw.rs b/crates/larp-gpu/src/draw.rs
+index 7237e2eb..2d5e6136 100644
+--- a/crates/larp-gpu/src/draw.rs
++++ b/crates/larp-gpu/src/draw.rs
+@@ -7027,6 +7027,38 @@ fn set(roots: &mut Vec<Root>, slot: u32, root: Root) {
+ 
+ // A missing record compacts target_views. A later, shorter binding can
+ // match all surviving views but must still publish the complete set to RR.
++// MSI 4.1+: combine LMB's single-read binding with RC4's unchanged-view shortcut.
++// A missing view compacts the output, so the next binding must revalidate its length.
++#[inline]
++fn refresh_target_views<T: PartialEq>(
++    allow_same: bool,
++    previous_handles: usize,
++    views: &mut Vec<T>,
++    handles: &[u64],
++    mut resolve: impl FnMut(u64) -> Option<T>,
++    mut missing: impl FnMut(u64),
++) -> bool {
++    let mut same = allow_same && previous_handles == views.len() && handles.len() == views.len();
++    if !same {
++        views.clear();
++    }
++    for (i, &handle) in handles.iter().enumerate() {
++        let record = resolve(handle);
++        if same {
++            if record.as_ref() == Some(&views[i]) {
++                continue;
++            }
++            views.truncate(i);
++            same = false;
++        }
++        match record {
++            Some(view) => views.push(view),
++            None => missing(handle),
++        }
++    }
++    same
++}
++
+ fn same_target_views<T: PartialEq>(
+     previous_handles: usize,
+     views: &[T],
+@@ -8006,11 +8038,21 @@ impl State {
+             return;
+         }
+         let next_depth = crate::descriptor::dsv_record(depth);
+-        let same = self.targets_set
++        let reusable = self.targets_set
+             && next_depth == self.depth_view
+             && self.targets.len() == self.target_views.len()
+-            && (self.depth_view.is_none() || self.depth != 0)
+-            && same_target_views(self.target_handles.len(), &self.target_views, handles, crate::descriptor::rtv_record);
++            && (self.depth_view.is_none() || self.depth != 0);
++        static SINGLE_READ: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++        let single = *SINGLE_READ.get_or_init(|| std::env::var("MSI_V41_VIEWS").as_deref() == Ok("1"));
++        let missing = |h: u64| {
++            once!(handle = format_args!("{h:#x}"), "render target: no recorded view");
++        };
++        let same = if single {
++            refresh_target_views(reusable, self.target_handles.len(), &mut self.target_views, handles,
++                crate::descriptor::rtv_record, missing)
++        } else {
++            reusable && same_target_views(self.target_handles.len(), &self.target_views, handles, crate::descriptor::rtv_record)
++        };
+         self.target_handles.clear();
+         self.target_handles.extend_from_slice(handles);
+         self.depth_handle = depth;
+@@ -8018,14 +8060,13 @@ impl State {
+         if same {
+             return;
+         }
+-        self.target_views.clear();
+-        for &h in handles {
+-            match crate::descriptor::rtv_record(h) {
+-                Some(record) => self.target_views.push(record),
+-                None => once!(
+-                    handle = format_args!("{h:#x}"),
+-                    "render target: no recorded view"
+-                ),
++        if !single {
++            self.target_views.clear();
++            for &h in handles {
++                match crate::descriptor::rtv_record(h) {
++                    Some(record) => self.target_views.push(record),
++                    None => missing(h),
++                }
+             }
+         }
+         self.depth_view = next_depth;
+@@ -19597,6 +19638,42 @@ mod tests {
+         assert_eq!(offset_of!(GraphicsBindMarker, has_root_unk), 77);
+     }
+ 
++    #[test]
++    fn msi_target_refresh_matches_rebind_and_reads_each_slot_once() {
++        for n in 0..=8 {
++            for allow in [false, true] {
++                for prev in [n, n + 1] {
++                    for change in 0..=n {
++                        for replace in [0, 42, 2] {
++                            let mut handles: Vec<u64> = (1..=n as u64).collect();
++                            let mut views = handles.clone();
++                            if change < n { handles[change] = replace; }
++                            let resolve = |h| (h != 0).then_some(h);
++                            let expected = allow && same_target_views(prev, &views, &handles, resolve);
++                            let mut reads = 0;
++                            let mut missing = Vec::new();
++                            let same = refresh_target_views(allow, prev, &mut views, &handles,
++                                |h| { reads += 1; resolve(h) }, |h| missing.push(h));
++                            assert_eq!(same, expected);
++                            assert_eq!(reads, n);
++                            assert_eq!(views, handles.iter().copied().filter_map(resolve).collect::<Vec<_>>());
++                            assert_eq!(missing.len(), handles.iter().filter(|&&h| h == 0).count());
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    #[test]
++    fn msi_target_refresh_handles_multiple_holes_and_changed_lengths() {
++        let mut views = vec![1, 2, 3, 4];
++        for (prev, next) in [(4, &[1, 0, 0, 4][..]), (4, &[1, 4]), (2, &[1, 4, 5]), (3, &[])] {
++            assert!(!refresh_target_views(true, prev, &mut views, next, |h| (h != 0).then_some(h), |_| {}));
++            assert_eq!(views, next.iter().copied().filter(|h| *h != 0).collect::<Vec<_>>());
++        }
++    }
++
+     #[test]
+     fn complete_binding_after_a_missing_target_must_refresh_the_gbuffer() {
+         let resolve = |handle: u64| (handle != 0).then_some(handle);
+diff --git a/crates/larp-gpu/src/drivercache.rs b/crates/larp-gpu/src/drivercache.rs
+index cab70a93..f7993017 100644
+--- a/crates/larp-gpu/src/drivercache.rs
++++ b/crates/larp-gpu/src/drivercache.rs
+@@ -454,6 +454,10 @@ impl WarmMode {
+ }
+ 
+ const RAM_MARGIN: u64 = 512 << 20;
++
++/// Unmapped files up to this size are read at startup even when they do not
++/// fit in free RAM. Adapted from PR #5439 (xauBeats / Mapa GTA VI, GPL-3.0-or-later).
++const LOW_RAM_PROBE: u64 = 6 << 30;
+ /// With this much RAM free, only the largest file not mapped yet has to fit
+ /// besides one mapped before, with [`ONE_FILE_MARGIN`]. From #4984: two files
+ /// of 16 GiB and three of 1 GiB, one of 16 GiB mapped, 16,808 MiB free. All
+@@ -583,6 +587,8 @@ enum WarmAction {
+     Skip,
+     Probe,
+     ProbeMapped,
++    /// Opens the files, but later compiles stay on the workers.
++    ProbeOnWorkers,
+     Clamp,
+     ClampOnWorkers,
+     Trim,
+@@ -613,8 +619,14 @@ impl TrimState {
+             }
+             WarmMode::Auto => match files {
+                 Some(f) if f.unmapped == 0 => WarmAction::Clamp,
+-                Some(_) => {
+-                    if fits() { WarmAction::ProbeMapped } else { WarmAction::ClampOnWorkers }
++                Some(f) => {
++                    if fits() {
++                        WarmAction::ProbeMapped
++                    } else if f.unmapped <= LOW_RAM_PROBE {
++                        WarmAction::ProbeOnWorkers
++                    } else {
++                        WarmAction::ClampOnWorkers
++                    }
+                 }
+                 // No size to hold against the free RAM: the read could be of
+                 // any length, so new compiles stay with the workers.
+@@ -845,7 +857,7 @@ fn warm_views(
+         note_files(&views);
+         return false;
+     }
+-    let run_probe = matches!(action, WarmAction::Probe | WarmAction::ProbeMapped);
++    let run_probe = matches!(action, WarmAction::Probe | WarmAction::ProbeMapped | WarmAction::ProbeOnWorkers);
+     let status = if action == WarmAction::Trim {
+         "already mapped"
+     } else {
+@@ -863,7 +875,8 @@ fn warm_views(
+                 "driver shader cache: mapping new views can cost this time on every launch. Clearing NVIDIA's shader cache removes duplicate files."
+             );
+         }
+-        state.allow_inline = result.is_ok() && action != WarmAction::ClampOnWorkers;
++        state.allow_inline =
++            result.is_ok() && !matches!(action, WarmAction::ClampOnWorkers | WarmAction::ProbeOnWorkers);
+         result.err().unwrap_or(if run_probe { "compiled" } else { "clamp warmed" })
+     };
+     let done = &mut state.done;
+@@ -1438,8 +1451,11 @@ mod tests {
+                 assert_eq!(action, if fits { WarmAction::Probe } else { WarmAction::Skip });
+             }
+             let action = state.begin_warm(WarmMode::Auto, &views, large, || fits);
+-            assert_eq!(action, if fits { WarmAction::ProbeMapped } else { WarmAction::ClampOnWorkers });
++            assert_eq!(action, if fits { WarmAction::ProbeMapped } else { WarmAction::ProbeOnWorkers });
+             assert!(!state.allow_inline);
++            let huge = Some(Inventory { files: 2, bytes: LOW_RAM_PROBE + (2 << 30), unmapped: LOW_RAM_PROBE + 1, largest: LOW_RAM_PROBE + 1 });
++            let action = state.begin_warm(WarmMode::Auto, &views, huge, || fits);
++            assert_eq!(action, if fits { WarmAction::ProbeMapped } else { WarmAction::ClampOnWorkers });
+         }
+     }
+ 
+@@ -1619,9 +1635,9 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn mapped_auto_probes_a_second_file_only_with_headroom_and_keeps_low_ram_on_workers() {
++    fn mapped_auto_probes_a_small_or_fitting_second_file_and_keeps_low_ram_on_workers() {
+         let _serial = STARTUP_TEST.lock().unwrap();
+-        for fits in [false, true] {
++        for (bytes, fits) in [(2 << 30, false), (2 << 30, true), (16 << 30, false), (16 << 30, true)] {
+             let probed = std::sync::Arc::new(AtomicBool::new(false));
+             let compiled = probed.clone();
+             let clamped = std::sync::Arc::new(AtomicBool::new(false));
+@@ -1638,8 +1654,11 @@ mod tests {
+                     }
+                     views
+                 },
+-                || Some(vec![("other.nvph".into(), 2 << 30)]),
+-                || Some((2 << 30) + RAM_MARGIN - u64::from(!fits)),
++                || Some(vec![("other.nvph".into(), bytes)]),
++                || {
++                    let margin = if bytes >= ONE_FILE_FREE { ONE_FILE_MARGIN } else { RAM_MARGIN };
++                    Some(bytes + margin - u64::from(!fits))
++                },
+                 move || {
+                     compiled.store(true, Ordering::Release);
+                     true
+@@ -1659,7 +1678,7 @@ mod tests {
+             assert!(changed);
+             assert_eq!(scans, 2);
+             assert!(clamped.load(Ordering::Acquire));
+-            assert_eq!(probed.load(Ordering::Acquire), fits);
++            assert_eq!(probed.load(Ordering::Acquire), fits || bytes <= LOW_RAM_PROBE);
+             assert!(!is_probing());
+             assert_eq!(trimmed, [LARGE_VIEW, 2 * LARGE_VIEW]);
+             let mut state = lock_for_trim().unwrap();
+diff --git a/crates/larp-gpu/src/heaps.rs b/crates/larp-gpu/src/heaps.rs
+index 69e14ae9..268a58a4 100644
+--- a/crates/larp-gpu/src/heaps.rs
++++ b/crates/larp-gpu/src/heaps.rs
+@@ -365,6 +365,32 @@ pub fn on_ram_pressure(report: fn(bool)) {
+     let _ = ON_RAM_PRESSURE.set(report);
+ }
+ 
++// MSI 4.3+ is local to a launcher carrying the sidecar. No hot-path I/O.
++pub(crate) fn msi43() -> bool {
++    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *ON.get_or_init(|| std::env::current_exe().is_ok_and(|exe|
++        exe.with_file_name("msi43-priority.txt").is_file()))
++}
++
++static MSI_ROOM: AtomicUsize = AtomicUsize::new(0);
++pub(crate) fn msi_room() -> usize { MSI_ROOM.load(Ordering::Relaxed) }
++
++fn msi_room_level(last: usize, room: Option<(u64, u64)>) -> usize {
++    let Some((commit, physical)) = room else { return 0 };
++    let mb = physical.min(commit.saturating_sub(2 << 30)) >> 20;
++    if mb >= 1536 || (last == 2 && mb >= 1024) { 2 }
++    else if mb >= 768 || (last > 0 && mb >= 512) { 1 }
++    else { 0 }
++}
++
++#[test]
++fn msi43_hysteresis_and_commit_guard() {
++    let at = |old, mb: u64| msi_room_level(old, Some((8 << 30, mb << 20)));
++    assert_eq!([at(0, 193), at(0, 800), at(1, 600), at(1, 1600), at(2, 1100), at(2, 480)], [0, 1, 1, 2, 2, 0]);
++    assert_eq!(msi_room_level(2, Some((1 << 30, 8 << 30))), 0);
++    assert_eq!(msi_room_level(2, None), 0);
++}
++
+ pub(crate) fn low_ram() -> bool {
+     LOW_RAM.load(Ordering::Relaxed)
+ }
+@@ -464,8 +490,22 @@ fn trim_upload(empty: usize, since: Option<u64>, now: u64, limit: usize, newest:
+ /// memory a heap is released here, after unlocking the table.
+ pub(crate) fn second() {
+     let headroom = crate::pipeline::avail_memory_headroom();
+-    let ram = ram_pressure(low_ram(), headroom);
++    if msi43() {
++        let level = msi_room_level(msi_room(), headroom);
++        if MSI_ROOM.swap(level, Ordering::Relaxed) != level {
++            tracing::info!(level, "MSI V4.5: margen de memoria");
++        }
++    }
++    let previous = low_ram();
++    let ram = ram_pressure(previous, headroom);
+     LOW_RAM.store(ram, Ordering::Relaxed);
++    static MSI_TICK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
++    if (previous != ram || MSI_TICK.fetch_add(1, Ordering::Relaxed).is_multiple_of(30))
++        && let Some((commit, physical)) = headroom
++    {
++        tracing::info!(commit_free_mib = commit >> 20, ram_free_mib = physical >> 20,
++            pool_limit_mib = crate::pager::msi_pool_limit_mb(), low_ram = ram, "MSI V4.5: memoria");
++    }
+     // The order in which memory goes back is `crate::ram`'s. Storage's cache
+     // of unpacked reads goes with the layer's own reserves.
+     let give = crate::ram::second(ram, headroom);
+diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
+index 3c183206..cfdea61a 100644
+--- a/crates/larp-gpu/src/host.rs
++++ b/crates/larp-gpu/src/host.rs
+@@ -3554,6 +3554,8 @@ pub(crate) fn note_hitch_us(slot: usize, us: u64) {
+     }
+ }
+ 
++mod msi;
++
+ fn hitch_threshold_us() -> u64 {
+     static THRESH: OnceLock<u64> = OnceLock::new();
+     *THRESH.get_or_init(|| {
+@@ -7513,13 +7515,16 @@ enum TrimPressure {
+ impl<T> Spare<T> {
+     fn trim(&mut self, frame: u64, level: TrimPressure) -> Vec<T> {
+         let pressure = level != TrimPressure::Calm;
+-        let window = if pressure { PRESSURE_WINDOW } else { 120 };
++        let window = if level == TrimPressure::OverBudget && crate::heaps::msi43() {
++            24
++        } else if pressure { PRESSURE_WINDOW } else { 120 };
+         let mut removed = Vec::new();
+         if frame.saturating_sub(self.window_frame) < window {
+             return removed;
+         }
+         let floor = if level == TrimPressure::OverBudget { 8 << 20 } else { 16 << 20 };
+-        let mut budget = self.card_bytes.saturating_sub(floor).min(4 * SCRATCH_CHUNK);
++        let chunks = if crate::heaps::msi43() && level == TrimPressure::OverBudget { 6 } else { 4 };
++        let mut budget = self.card_bytes.saturating_sub(floor).min(chunks * SCRATCH_CHUNK);
+         for (i, bin, size) in [(1, &mut self.full, SCRATCH_CHUNK), (0, &mut self.first, SCRATCH_FIRST)] {
+             let ready = frame.saturating_sub(self.last_alloc_frame[i]) >= ALLOCATION_COOLDOWN;
+             let cold = self.prev_min[i].min(self.min_unused[i]);
+@@ -7605,17 +7610,27 @@ fn bind_trim_enabled() -> bool {
+     *ENABLED.get_or_init(|| default_enabled("LARP_BIND_SPARE_TRIM"))
+ }
+ 
++fn msi_bind_level(over: bool, previous: bool, exceeded: bool, msi: bool) -> TrimPressure {
++    if msi && exceeded { TrimPressure::OverBudget }
++    else if !previous || !over { TrimPressure::Calm }
++    else if exceeded { TrimPressure::OverBudget }
++    else { TrimPressure::Target }
++}
++
++#[test]
++fn msi43_bind_pressure_responds_to_budget_breach() {
++    assert!(msi_bind_level(true, false, true, true) == TrimPressure::OverBudget);
++    assert!(msi_bind_level(true, false, false, true) == TrimPressure::Calm);
++    assert!(msi_bind_level(true, true, false, true) == TrimPressure::Target);
++    assert!(msi_bind_level(true, false, true, false) == TrimPressure::Calm);
++}
++
+ fn trim_idle_bind_spares() {
+     static PRESSURE: AtomicBool = AtomicBool::new(false);
+     let figures = crate::cardmem::figures();
+     let over = figures.is_some_and(|f| f.budget != 0 && f.used > f.target());
+-    let pressure = if !PRESSURE.swap(over, Ordering::Relaxed) || !over {
+-        TrimPressure::Calm
+-    } else if figures.is_some_and(|f| f.over_budget()) {
+-        TrimPressure::OverBudget
+-    } else {
+-        TrimPressure::Target
+-    };
++    let pressure = msi_bind_level(over, PRESSURE.swap(over, Ordering::Relaxed),
++        figures.is_some_and(|f| f.over_budget()), crate::heaps::msi43());
+     BIND_PRESSURE.store(pressure as u8, Ordering::Relaxed);
+     // Send only a pressure sample. If the worker is unavailable or busy,
+     // skip the sweep, never fall back to releasing COM objects on Submit.
+@@ -22312,7 +22327,9 @@ struct Meter {
+     /// presents since the last logged line, in microseconds
+     /// ([`Meter::intervals_line`]).
+     presented: Option<std::time::Instant>,
++    msi: msi::Sampler,
+     intervals: Vec<u32>,
++    interval_steps: Vec<u32>,
+     adaptive_wait_us: u64,
+     prep_copies: HitchCopies,
+     back_copies: HitchCopies,
+@@ -22341,7 +22358,9 @@ impl Meter {
+             card_barriers: inline_card_barriers(),
+             logged: now,
+             presented: None,
++            msi: msi::Sampler::default(),
+             intervals: Vec::new(),
++            interval_steps: Vec::new(),
+             adaptive_wait_us: 0,
+             prep_copies: HitchCopies::default(),
+             back_copies: HitchCopies::default(),
+@@ -22360,7 +22379,9 @@ impl Meter {
+         let mut times = std::mem::take(&mut self.intervals);
+         let adaptive_wait_us = std::mem::take(&mut self.adaptive_wait_us);
+         if times.len() >= 2 {
+-            let mut steps: Vec<u32> = times.windows(2).map(|w| w[0].abs_diff(w[1])).collect();
++            let steps = &mut self.interval_steps;
++            steps.clear();
++            steps.extend(times.windows(2).map(|w| w[0].abs_diff(w[1])));
+             times.sort_unstable();
+             steps.sort_unstable();
+             let at = |sorted: &[u32], share: f64| {
+@@ -22377,9 +22398,9 @@ impl Meter {
+                 at(&times, 0.95),
+                 at(&times, 0.99),
+                 at(&times, 1.0),
+-                at(&steps, 0.5),
+-                at(&steps, 0.95),
+-                at(&steps, 1.0),
++                at(steps, 0.5),
++                at(steps, 0.95),
++                at(steps, 1.0),
+                 times.iter().map(|&us| u64::from(us)).sum::<u64>(),
+             );
+         }
+@@ -22414,13 +22435,15 @@ impl Meter {
+         if let Some(before) = self.presented.replace(now) {
+             let dt_us = (now - before).as_micros().min(u128::from(u32::MAX)) as u32;
+             self.intervals.push(dt_us);
++            self.msi.record(dt_us, &h_us, copies[1], frame_draws, frame_card_copies, frame_card_barriers);
+             self.adaptive_wait_us += h_us[HITCH_ADAPTIVE_WAIT];
+             crate::reflex::frame_load(crate::reflex::Load {
+                 gpu_wait_us: h_us[HITCH_GPU_WAIT],
+                 present_us: h_us[HITCH_PRESENT],
+                 paced_us,
+             });
+-            if thresh > 0 && u64::from(dt_us) >= thresh && !crate::pipeline::startup_active() {
++            if thresh > 0 && u64::from(dt_us) >= thresh && !crate::pipeline::startup_active()
++                && (detail.is_some() || cfg!(feature = "diagnostics") || self.msi.should_log(dt_us)) {
+                 let (recovers, wait_us) = FRAME_BATCH_STATS.get().map_or((0, 0), |take| take());
+                 // Samples overlap across workers and nested waits. They
+                 // cannot be summed or subtracted from wall-clock time.
+diff --git a/crates/larp-gpu/src/list/thin.rs b/crates/larp-gpu/src/list/thin.rs
+index 920ab729..224e5b06 100644
+--- a/crates/larp-gpu/src/list/thin.rs
++++ b/crates/larp-gpu/src/list/thin.rs
+@@ -733,6 +733,11 @@ static WORDS: Mutex<Pool> = Mutex::new(Pool::new());
+ /// ceiling in bytes, 1,024 streams grown to `16 * CHUNK` words would be kept
+ /// for good (48 MiB).
+ const POOL_BYTES: usize = 8 << 20;
++// Preserve all 1024 normal 5 KiB streams even under severe pressure.
++fn word_budget() -> usize {
++    if !crate::heaps::msi43() { return POOL_BYTES; }
++    match crate::heaps::msi_room() { 0 => 5 << 20, 1 => 6 << 20, _ => POOL_BYTES }
++}
+ 
+ /// Streams kept to use again, at most 1,024 and [`POOL_BYTES`].
+ struct Pool {
+@@ -754,7 +759,7 @@ impl Pool {
+     /// Move a stream into the pool only if it fits.
+     fn keep(&mut self, s: &mut Vec<u64>) {
+         let bytes = s.capacity() * 8;
+-        if self.streams.len() < 1024 && s.capacity() <= 16 * CHUNK && self.bytes + bytes <= POOL_BYTES {
++        if self.streams.len() < 1024 && s.capacity() <= 16 * CHUNK && self.bytes + bytes <= word_budget() {
+             s.clear();
+             self.bytes += bytes;
+             self.streams.push(std::mem::take(s));
+@@ -3211,9 +3216,29 @@ fn threads_for(logical: usize, physical: usize, explicit: Option<usize>, cap_16t
+     }
+ }
+ 
++fn msi_burst_ok(depth: usize, submitting: bool, room: usize, pressure: Pressure) -> bool {
++    room == 2 && pressure == Pressure::Calm && depth >= if submitting { 1 } else { 3 }
++}
++
++#[test]
++fn msi43_burst_needs_work_and_memory() {
++    assert!(msi_burst_ok(3, false, 2, Pressure::Calm));
++    assert!(msi_burst_ok(1, true, 2, Pressure::Calm));
++    assert!(!msi_burst_ok(2, false, 2, Pressure::Calm));
++    assert!(!msi_burst_ok(4, true, 1, Pressure::Calm));
++    assert!(!msi_burst_ok(4, true, 2, Pressure::Critical));
++}
++
++fn msi_burst_pool() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    *ON.get_or_init(|| crate::heaps::msi43() && translator_logical() >= 8
++        && std::env::var("LARP_THIN_THREADS").map_or(true, |v| v.trim() == "2"))
++}
++
+ fn threads() -> usize {
+     static COUNT: OnceLock<usize> = OnceLock::new();
+     *COUNT.get_or_init(|| {
++        if msi_burst_pool() { return 3; }
+         let explicit = std::env::var("LARP_THIN_THREADS").ok().and_then(|s| s.trim().parse().ok());
+         threads_for(translator_logical(), STREAM_TOPOLOGY.get().map_or(0, |t| t.0), explicit, cap_16t())
+     })
+@@ -3286,8 +3311,15 @@ fn start() {
+                     let mut tried_restore = false;
+                     loop {
+                         let submitting = SUBMITTING.load(Acquire) != 0;
+-                        let Look { taken, capped, timed, more } =
+-                            look(&mut ready, reserve, n, submitting, by_size, stream_pressure);
++                        // Keep any two translators eligible. Never park a worker holding a list.
++                        let burst_wait = msi_burst_pool() && !ready.queue.is_empty()
++                            && reserve.active.load(Acquire) >= 2
++                            && !msi_burst_ok(ready.queue.len(), submitting, crate::heaps::msi_room(), stream_pressure());
++                        let Look { taken, capped, timed, more } = if burst_wait {
++                            Look { taken: None, capped: true, timed: true, more: false }
++                        } else {
++                            look(&mut ready, reserve, n, submitting, by_size, stream_pressure)
++                        };
+                         if let Some(r) = taken {
+                             // Admissions are serialized by READY. Count calm work too so a
+                             // pressure transition sees already-running background slices.
+@@ -4303,7 +4335,12 @@ impl Batch {
+                     {
+                         let inner = held(&rec.inner);
+                         if !settled_unlocked(rec, &inner, placer) {
++                            let start = (threshold != 0).then(std::time::Instant::now);
+                             rec.wait_for_change(inner, true, std::time::Duration::from_millis(2));
++                            if let Some(start) = start {
++                                sleep_us += start.elapsed().as_micros() as u64;
++                                waits += 1;
++                            }
+                         }
+                     }
+                     continue;
+diff --git a/crates/larp-gpu/src/pager.rs b/crates/larp-gpu/src/pager.rs
+index 9b729ef5..34a56b50 100644
+--- a/crates/larp-gpu/src/pager.rs
++++ b/crates/larp-gpu/src/pager.rs
+@@ -299,6 +299,57 @@ fn cap_warm_pool(cap: u64, limit: Option<u64>) -> u64 {
+     limit.map_or(cap, |limit| cap.min(limit))
+ }
+ 
++// MSI V2+: On 16 GiB systems smoothly taper unused pages above the 2 GiB
++// physical low-water mark and commit reserve, quantized to avoid tiny trims.
++// Never request more than the stock policy.
++fn msi_warm_cap(stock: u64, installed: Option<u64>, room: Option<(u64, u64)>, previous: u64) -> u64 {
++    let (Some(ram), Some((commit, physical))) = (installed, room) else { return stock };
++    if ram == 0 || ram > KEEP_INSTALLED { return stock; }
++    const STEP: u64 = 32 << 20;
++    let resident = physical.saturating_sub(2 << 30) / 4;
++    let virtual_spare = commit.saturating_sub(HEADROOM_CRITICAL) / 8;
++    let target = stock.min(resident).min(virtual_spare) / STEP * STEP;
++    target.min(previous.saturating_add(STEP))
++}
++
++fn msi_enabled() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    *ON.get_or_init(|| std::env::var("MSI_MEMORY").as_deref() != Ok("0"))
++}
++
++pub(crate) fn msi_pool_limit_mb() -> u64 {
++    if crate::ram::giving() || crate::heaps::low_ram() { return 0; }
++    cap_warm_pool(Caps::last().keep, configured_warm_cap()) >> 20
++}
++
++#[test]
++fn msi_physical_and_commit_guards() {
++    let gb = 1u64 << 30;
++    let mb = 1u64 << 20;
++    let cap = |c, p, old| {
++        let room = Some((c, p));
++        let installed = Some(16 * gb);
++        msi_warm_cap(warm_cap_for(true, installed, room), installed, room, old)
++    };
++    assert_eq!(cap(28 * gb, 2 * gb, 512 * mb), 0);
++    // In v0.9.1, small_host (<=16 GiB) uses commit.min(physical) with HEADROOM_LOW=6 GiB -> WARM_CAP_LOW (128 MiB).
++    assert_eq!(cap(28 * gb, 3 * gb, 512 * mb), 128 * mb);
++    assert_eq!(cap(28 * gb, 4 * gb, 512 * mb), 128 * mb);
++    assert_eq!(cap(28 * gb, 6 * gb, 512 * mb), 512 * mb);
++    assert_eq!(cap(28 * gb, 6 * gb, 0), 32 * mb);
++    assert_eq!(cap(3 * gb, 8 * gb, 512 * mb), 0);
++    assert_eq!(cap(4 * gb, 8 * gb, 512 * mb), 128 * mb);
++    assert_eq!(msi_warm_cap(512 * mb, None, None, 0), 512 * mb);
++    assert_eq!(msi_warm_cap(gb, Some(32 * gb), Some((gb, gb)), 0), gb);
++    for i in 0..=64 {
++        for j in 0..=64 {
++            let room = Some((i * gb / 4, j * gb / 4));
++            let stock = warm_cap_for(true, Some(16 * gb), room);
++            assert!(msi_warm_cap(stock, Some(16 * gb), room, gb) <= stock);
++        }
++    }
++}
++
+ /// The pool's two limits. While the cap falls, `keep` comes down in steps
+ /// and `admit` is already where it is going: what is freed meanwhile does not
+ /// refill what the steps give back.
+@@ -379,9 +430,29 @@ fn sample_caps() -> Caps {
+         let now = std::time::Instant::now();
+         if checked.is_none_or(|last| now.saturating_duration_since(last) >= HEADROOM_REFRESH) {
+             let headroom = crate::pipeline::avail_memory_headroom();
+-            Caps::last()
+-                .next(held_for_cap(), crate::ram::giving(), keep_commit(), installed_memory(), headroom)
+-                .store();
++            let prev = Caps::last();
++            let giving = crate::ram::giving();
++            let installed = installed_memory();
++            let caps = if msi_enabled() {
++                let cap = |h| {
++                    if giving {
++                        0
++                    } else {
++                        let stock = warm_cap_for(keep_commit(), installed, h);
++                        msi_warm_cap(stock, installed, h, prev.admit)
++                    }
++                };
++                let target = cap(headroom);
++                if !giving && !small_host(installed) {
++                    Caps::flat(target)
++                } else {
++                    let less = |(c, p): (u64, u64)| (c.saturating_sub(CAP_RISE), p.saturating_sub(CAP_RISE));
++                    prev.settle(held_for_cap(), target, cap(headroom.map(less)))
++                }
++            } else {
++                prev.next(held_for_cap(), giving, keep_commit(), installed, headroom)
++            };
++            caps.store();
+             *checked = Some(now);
+         }
+     }
+@@ -1238,16 +1309,19 @@ fn sweep_kept(caps: Caps) -> Option<u64> {
+     })
+ }
+ 
+-/// Brings what is kept under the cap `cap` says, in at most 16 decommits.
++/// Brings what is kept under the cap `cap` says, in a bounded batch of decommits.
+ /// Skips a busy pager.
+ fn sweep_to(cap: impl FnOnce(&mut State) -> u64) -> Option<u64> {
++    let limit: usize = if crate::heaps::msi43() {
++        match crate::heaps::msi_room() { 0 => 16, 1 => 12, _ => 8 }
++    } else { 16 };
+     let pending = {
+         let mut guard = STATE.try_lock().ok()?;
+         let Some(st) = guard.as_mut() else { return Some(0) };
+         let cap = cap(st);
+-        st.settle_inherited(16);
+-        st.enforce_cap_within(cap, 16);
+-        st.take_pending_up_to(16)
++        st.settle_inherited(limit);
++        st.enforce_cap_within(cap, limit);
++        st.take_pending_up_to(limit)
+     };
+     finish_decommits(pending);
+     held_for_cap()
+diff --git a/crates/larp-gpu/src/pipeline/make.rs b/crates/larp-gpu/src/pipeline/make.rs
+index c0ed7fe6..573039a3 100644
+--- a/crates/larp-gpu/src/pipeline/make.rs
++++ b/crates/larp-gpu/src/pipeline/make.rs
+@@ -41,6 +41,39 @@ use super::{Shader, headroom};
+ use super::host::{GraphicsState, HostPipeline};
+ 
+ mod prebind;
++#[path = "msi_priority.rs"]
++mod msi_priority;
++
++fn preload_score(key: &str) -> u64 {
++    static HINTS: OnceLock<msi_priority::Priorities> = OnceLock::new();
++    let Some(dir) = super::blobs::dir() else { return 0 };
++    HINTS.get_or_init(|| {
++        let hints = if std::env::var("MSI_PIPELINE_PRIORITY").as_deref() == Ok("0") {
++            msi_priority::Priorities::default()
++        } else {
++            msi_priority::Priorities::load(Some(dir.as_path()))
++        };
++        let seed = hints.len();
++        let enabled = std::env::var("MSI_PIPELINE_PRIORITY").as_deref() != Ok("0");
++        let adaptive = enabled && if crate::heaps::msi43() {
++            std::env::var("MSI_V4_LEARN").as_deref() != Ok("0")
++        } else { seed > 0 && std::env::var("MSI_V4_LEARN").as_deref() == Ok("1") };
++        let hints = match std::env::current_exe() {
++            Ok(exe) if enabled && crate::heaps::msi43() => {
++                let dir = exe.with_file_name("logs");
++                let learned = if adaptive {
++                    hints.with_history(&dir.join("launcher.log.1")).with_history(&dir.join("launcher.log"))
++                } else { hints };
++                learned.with_local_hot(&exe.with_file_name("msi43-priority.txt"))
++            }
++            Ok(exe) if adaptive => hints.with_history(&exe.with_file_name("logs").join("launcher.log")),
++            _ => hints,
++        };
++        let single_read = std::env::var("MSI_V41_VIEWS").as_deref() == Ok("1");
++        tracing::info!(seed, adaptive, single_read, entries = hints.len(), "MSI V4.5: prioridad de pipelines cargada");
++        hints
++    }).score(key)
++}
+ 
+ /// Startup preload priority tiers for graphics pipelines kept resident in RAM.
+ const TIER_NONE: u8 = 0;
+@@ -399,6 +432,8 @@ pub(crate) struct Pending {
+     owner: AtomicU64,
+     /// Startup preload tier ([`TIER_NONE`]..=[`TIER_PREDICTED`]).
+     preload_tier: AtomicU8,
++    // Optional, bounded startup hint. Never changes admission or pipeline identity.
++    preload_score: u64,
+     made: OnceLock<Option<HostPipeline>>,
+     // Published only after ready has accounted for first use. A preloaded
+     // pipeline can be peeked before its first draw without consuming it.
+@@ -461,6 +496,7 @@ impl Pending {
+             queue_state: AtomicU8::new(NOT_QUEUED),
+             owner: AtomicU64::new(0),
+             preload_tier: AtomicU8::new(tier),
++            preload_score: preload_score(&key),
+             made: OnceLock::new(),
+             drawn: Default::default(),
+             key,
+@@ -479,15 +515,17 @@ impl Pending {
+     /// (`super::quad_pipeline`): the same shaders and graphics state, and a key
+     /// of its own.
+     pub(crate) fn quad_of(base: &Arc<Pending>) -> Pending {
++        let key = quad_key(&base.key);
+         Pending {
+             shaders: base.shaders.clone(),
+             graphics: None,
+             queue_state: AtomicU8::new(NOT_QUEUED),
+             owner: AtomicU64::new(0),
+             preload_tier: AtomicU8::new(TIER_NONE),
++            preload_score: preload_score(&key),
+             made: OnceLock::new(),
+             drawn: Default::default(),
+-            key: quad_key(&base.key),
++            key,
+             asked: AtomicU64::new(u64::MAX),
+             warmed: AtomicBool::new(false),
+             slow: AtomicBool::new(false),
+@@ -3099,7 +3137,10 @@ impl Queue {
+             self.compute_queued.push_back(p.clone());
+         } else {
+             match p.preload_tier() {
+-                TIER_DRAWN => self.preload_drawn.push_back(p.clone()),
++                TIER_DRAWN => {
++                    let at = msi_priority::insertion_index(&self.preload_drawn, p.preload_score, |other| other.preload_score);
++                    self.preload_drawn.insert(at, p.clone());
++                }
+                 TIER_NO_DEPTH_SHADOW => self.preload_shadows.push_back(p.clone()),
+                 TIER_NO_DEPTH_OTHER | TIER_PREDICTED => self.preload_other.push_back(p.clone()),
+                 _ => self.queued.push_back(p.clone()),
+@@ -4558,6 +4599,43 @@ mod tests {
+         assert_eq!(worker_limits(32, Some(128), Some(12), Some(8)), (12, 12));
+     }
+ 
++    #[test]
++    fn msi_cost_hints_preserve_requested_priority_and_all_jobs() {
++        let make = |score| {
++            let mut p = Pending::new(Vec::new(), None);
++            p.preload_tier.store(TIER_DRAWN, Ordering::Relaxed);
++            p.preload_score = score;
++            Arc::new(p)
++        };
++        let ordinary = make(0);
++        let costly = make(90);
++        let requested = make(40);
++        let mut queue = Queue::new();
++        queue.push(&ordinary, QUEUED);
++        queue.push(&requested, QUEUED);
++        queue.push(&costly, QUEUED);
++        queue.push(&requested, REQUESTED);
++        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &requested));
++        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &costly));
++        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &ordinary));
++        assert!(queue.pop(0).is_none());
++    }
++
++    #[test]
++    fn msi_cost_hints_do_not_overtake_compute() {
++        let mut drawn = Pending::new(Vec::new(), None);
++        drawn.preload_tier.store(TIER_DRAWN, Ordering::Relaxed);
++        drawn.preload_score = u64::MAX;
++        let drawn = Arc::new(drawn);
++        let compute = Arc::new(Pending::new(vec![test_shader("compute", "abcd")], None));
++        let mut queue = Queue::new();
++        queue.push(&drawn, QUEUED);
++        queue.push(&compute, QUEUED);
++        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &compute));
++        assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &drawn));
++        assert!(queue.pop(0).is_none());
++    }
++
+     const GIB: u64 = 1 << 30;
+ 
+     #[test]
+diff --git a/crates/larp-gpu/src/residency.rs b/crates/larp-gpu/src/residency.rs
+index d66cac63..a651da62 100644
+--- a/crates/larp-gpu/src/residency.rs
++++ b/crates/larp-gpu/src/residency.rs
+@@ -31,6 +31,7 @@ struct Paging {
+     /// enqueue in flight: the paging queue need not signal them in order).
+     free: Vec<PagingFence>,
+     pending: Vec<Pending>,
++    probe: usize,
+ }
+ 
+ // VODKA owns one device for the lifetime of the process.
+@@ -38,6 +39,7 @@ static DEVICE: OnceLock<Option<ID3D12Device3>> = OnceLock::new();
+ static PAGING: Mutex<Paging> = Mutex::new(Paging {
+     free: Vec::new(),
+     pending: Vec::new(),
++    probe: 0,
+ });
+ 
+ /// Entries in [`Paging::pending`]: 0 lets [`gate`] and [`settle`] go by
+@@ -136,6 +138,44 @@ pub(crate) fn texture_heap_flag(device: &ID3D12Device) -> D3D12_HEAP_FLAGS {
+     }
+ }
+ 
++// Between submissions a burst of textures can finish paging without a
++// gate or descriptor write to prune the queue. On a free-list miss look
++// for one reusable fence, without scanning a growing backlog each time.
++// Adapted from PR #5441 (Ibn-batutta, GPL-3.0-or-later).
++fn take_fence() -> Option<PagingFence> {
++    let mut p = paging();
++    if let Some(free) = p.free.pop() {
++        return Some(free);
++    }
++    let Paging { pending, probe, .. } = &mut *p;
++    let done = take_completed(pending, probe, |e| {
++        // SAFETY: the pending entry owns this fence through the query.
++        (e.value, unsafe { e.fence.GetCompletedValue() })
++    })?;
++    PENDING.store(pending.len() as u64, Ordering::Release);
++    drop(p);
++    // Release the old resource outside PAGING. The next enqueue starts
++    // with a fresh set of queue waits even when the fence is reused.
++    Some(PagingFence { fence: done.fence, value: done.value })
++}
++
++fn take_completed<T>(pending: &mut Vec<T>, probe: &mut usize, values: impl Fn(&T) -> (u64, u64)) -> Option<T> {
++    // Advance twice on misses so one new entry per enqueue cannot keep
++    // the cursor following the newest, still unfinished operation.
++    for _ in 0..pending.len().min(2) {
++        if *probe >= pending.len() {
++            *probe = 0;
++        }
++        let i = *probe;
++        *probe += 1;
++        let (requested, completed) = values(&pending[i]);
++        if completed != u64::MAX && completed >= requested {
++            return Some(pending.swap_remove(i));
++        }
++    }
++    None
++}
++
+ /// Hands `resource`, created not resident ([`texture_heap_flag`]), to the
+ /// paging queue. `false` where that was refused: the caller lets it go and
+ /// creates it resident, as before.
+@@ -148,8 +188,7 @@ pub(crate) fn enqueue(device: &ID3D12Device, resource: &ID3D12Resource) -> bool
+     };
+     // Creation and enqueue can enter the driver. Keep them out of the lock
+     // used by queue submission. The caller has yet to publish the texture.
+-    let free = paging().free.pop();
+-    let mut f = match free {
++    let mut f = match take_fence() {
+         Some(f) => f,
+         // SAFETY: a plain creation.
+         None => match unsafe { device.CreateFence::<ID3D12Fence>(0, D3D12_FENCE_FLAG_NONE) } {
+@@ -342,6 +381,25 @@ pub(crate) fn timing_counts() -> [u64; 4] {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn paging_burst_reuses_only_completed_fences_between_prunes() {
++        let mut probe = 0;
++        let mut pending = vec![(4, 3), (5, u64::MAX), (9, 9)];
++        assert_eq!(take_completed(&mut pending, &mut probe, |e| *e), None);
++        pending.push((7, 6));
++        assert_eq!(take_completed(&mut pending, &mut probe, |e| *e), Some((9, 9)));
++        assert_eq!(pending, [(4, 3), (5, u64::MAX), (7, 6)]);
++
++        // A regular gate can shrink the queue between allocations.
++        pending.clear();
++        assert_eq!(take_completed(&mut pending, &mut probe, |e| *e), None);
++        for value in 1..=64 {
++            pending.push((value, value));
++            assert_eq!(take_completed(&mut pending, &mut probe, |e| *e), Some((value, value)));
++            assert!(pending.is_empty());
++        }
++    }
++
+     #[test]
+     fn retired_heaps_stop_outranking_live_data() {
+         assert_eq!(heap_class(true), D3D12_RESIDENCY_PRIORITY_HIGH);
+diff --git a/crates/larp-hle/src/settings/menu.rs b/crates/larp-hle/src/settings/menu.rs
+index 3617eeef..bb6b36be 100644
+--- a/crates/larp-hle/src/settings/menu.rs
++++ b/crates/larp-hle/src/settings/menu.rs
+@@ -1,6 +1,7 @@
+ //! F10 owns input until the closing press has been handed back to GameInput.
+ //! Keyboard, pad and pointer all operate on the same selected catalog item.
+ 
++mod es_msi;
+ mod catalog;
+ mod change;
+ mod controls;
+diff --git a/crates/larp-hle/src/settings/menu/tests.rs b/crates/larp-hle/src/settings/menu/tests.rs
+index 6f278cbd..4413753c 100644
+--- a/crates/larp-hle/src/settings/menu/tests.rs
++++ b/crates/larp-hle/src/settings/menu/tests.rs
+@@ -930,7 +930,7 @@ fn losing_focus_disarms_the_keyboard_reset_and_refreshes_its_prompt() {
+     assert_eq!(prompt(&s), Control::Button("Press again to reset".into()));
+     input::suspend_at(&mut s, Instant::now());
+     assert!(s.menu.open && !s.menu.armed);
+-    assert_eq!(prompt(&s), Control::Button("Reset".into()));
++    assert_eq!(prompt(&s), Control::Button("Restaurar".into()));
+ }
+ 
+ #[test]
+@@ -1390,3 +1390,30 @@ fn a_pinned_generator_still_warns_when_it_is_not_loaded() {
+         assert!(v.info.notice.as_ref().unwrap().contains("not installed"));
+     }
+ }
++
++#[test]
++fn msi_preview_f10() {
++    if !isolated(&[]) { return; }
++    let mut s = menu_with_options();
++    if let Some(path) = std::env::var_os("MSI_PREVIEW_INI") {
++        let ini = std::fs::read_to_string(path).unwrap();
++        s.file = file::File::parse(&ini);
++        s.opts = crate::settings::options(&s.path, &s.file);
++        for opt in &mut s.opts { opt.env = None; }
++    }
++    for page in 0..5 {
++        s.menu.page = page;
++        let mut v = view::build(&mut s);
++        es_msi::localize(&mut v);
++        assert_eq!(v.tabs, ["Gráficos", "Pantalla", "Controles", "Teclas", "Avanzado"]);
++        let image = v.draw(&larp_overlay::Theme::parse("ember"), 1.0);
++        assert!(image.width > 0 && image.height > 0);
++        if let Some(folder) = std::env::var_os("MSI_PREVIEW_DIR") {
++            let folder = std::path::PathBuf::from(folder);
++            std::fs::write(folder.join(format!("f10-{page}.txt")), format!("{v:#?}")).unwrap();
++            let mut data = format!("P6\n{} {}\n255\n", image.width, image.height).into_bytes();
++            for rgb in image.pixels.iter() { data.extend_from_slice(rgb); }
++            std::fs::write(folder.join(format!("f10-{page}.ppm")), data).unwrap();
++        }
++    }
++}
+diff --git a/crates/larp-hle/src/settings/menu/view.rs b/crates/larp-hle/src/settings/menu/view.rs
+index 24347304..13c153f4 100644
+--- a/crates/larp-hle/src/settings/menu/view.rs
++++ b/crates/larp-hle/src/settings/menu/view.rs
+@@ -21,7 +21,8 @@ pub(super) fn refresh(s: &mut State, now: Instant, mut dirty: bool) {
+         return;
+     }
+     s.menu.limiter_seen = generation;
+-    let view = build(s);
++    let mut view = build(s);
++    es_msi::localize(&mut view);
+     if s.menu.shown.as_ref() != Some(&view) {
+         overlay::show_settings(view.clone());
+         s.menu.shown = Some(view);
+diff --git a/crates/larp-overlay/src/settings/draw.rs b/crates/larp-overlay/src/settings/draw.rs
+index 165745a0..772b32cf 100644
+--- a/crates/larp-overlay/src/settings/draw.rs
++++ b/crates/larp-overlay/src/settings/draw.rs
+@@ -49,7 +49,7 @@ fn header(c: &mut Canvas, t: &Theme, view: &SettingsView) {
+     let style = TextStyle::new(Face::SemiBold, 15.0);
+     let y = CLOSE.center().y;
+     let x = CLOSE.x + 10.0;
+-    let width = text(c, x, y, "Close", style, if hover { t.fg } else { t.muted });
++    let width = text(c, x, y, "Cerrar", style, if hover { t.fg } else { t.muted });
+     widgets::key_cap(c, t, Point::new(x + width + 8.0, y), "Esc");
+ }
+ 
+@@ -185,8 +185,8 @@ fn card(c: &mut Canvas, t: &Theme, rect: Rect) {
+ 
+ fn vram_suffix(target: Option<u64>, budget: u64) -> String {
+     let (limit, label) = match target {
+-        Some(n) if n > 0 => (n, "target"),
+-        _ if budget > 0 => (budget, "budget"),
++        Some(n) if n > 0 => (n, "meta"),
++        _ if budget > 0 => (budget, "límite"),
+         _ => return " GiB".into(),
+     };
+     format!(" / {:.1} GiB {label}", limit as f64 / 1_073_741_824.0)
+@@ -195,14 +195,14 @@ fn vram_suffix(target: Option<u64>, budget: u64) -> String {
+ #[test]
+ fn vram_label_distinguishes_target_from_budget_and_fits_the_card() {
+     let gib = 1u64 << 30;
+-    assert_eq!(vram_suffix(Some(12 * gib), 16 * gib), " / 12.0 GiB target");
+-    assert_eq!(vram_suffix(None, 16 * gib), " / 16.0 GiB budget");
+-    assert_eq!(vram_suffix(Some(0), 16 * gib), " / 16.0 GiB budget");
++    assert_eq!(vram_suffix(Some(12 * gib), 16 * gib), " / 12.0 GiB meta");
++    assert_eq!(vram_suffix(None, 16 * gib), " / 16.0 GiB límite");
++    assert_eq!(vram_suffix(Some(0), 16 * gib), " / 16.0 GiB límite");
+     assert_eq!(vram_suffix(Some(0), 0), " GiB");
+     let bold = TextStyle::new(Face::Bold, BODY.size);
+     for target in [None, Some(128 * gib)] {
+         let suffix = vram_suffix(target, 128 * gib);
+-        let width = measure("VRAM used", bold) + measure("128.0", bold) + measure(&suffix, BODY);
++        let width = measure("VRAM usada", bold) + measure("128.0", bold) + measure(&suffix, BODY);
+         assert!(width + 8.0 <= BAR.width, "VRAM row needs {width} pixels");
+     }
+ }
+@@ -211,7 +211,7 @@ fn vram(c: &mut Canvas, t: &Theme, memory: &Vram) {
+     card(c, t, VRAM);
+     let y = VRAM.y + 24.0;
+     let bold = TextStyle::new(Face::Bold, BODY.size);
+-    text(c, BAR.x, y, "VRAM used", bold, t.fg);
++    text(c, BAR.x, y, "VRAM usada", bold, t.fg);
+     let gb = |bytes: u64| bytes as f64 / 1_073_741_824.0;
+     let suffix = vram_suffix(memory.target, memory.budget);
+     let x = BAR.right() - measure(&suffix, BODY);
+diff --git a/crates/larp-overlay/src/settings/layout.rs b/crates/larp-overlay/src/settings/layout.rs
+index 7a4ace67..c108a090 100644
+--- a/crates/larp-overlay/src/settings/layout.rs
++++ b/crates/larp-overlay/src/settings/layout.rs
+@@ -21,7 +21,7 @@ pub(super) const TITLE: TextStyle = TextStyle::new(Face::Heading, 18.0);
+ pub(super) const NOTE: TextStyle = TextStyle::new(Face::Regular, 14.0);
+ pub(super) const VALUE: TextStyle = TextStyle::new(Face::SemiBold, 15.5);
+ pub(super) const BODY: TextStyle = TextStyle::new(Face::Regular, 14.5);
+-pub(super) const RESET: &str = "Reset to default";
++pub(super) const RESET: &str = "Restaurar";
+ 
+ pub(super) fn tabs(view: &SettingsView) -> impl Iterator<Item = (usize, Rect)> + '_ {
+     const GAP: f32 = 2.0;
