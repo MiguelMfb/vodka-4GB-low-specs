@@ -6,7 +6,7 @@
 Menú en español (**F10**), perfiles optimizados para poca memoria y **100 % compatible con tu caché de shaders NVIDIA**.
 
 [![Descargar Estable 0.9.1 · descargas totales](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargar%20Estable%200.9.1%20%C2%B7%20Descargas&color=f58220&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.1-low-specs/VODKA-LOW-SPECS-0.9.1.exe)
-[![Probar RC1 0.9.2 MSI 4.6 · descargas RC1](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v0.9.2-low-specs-rc.1/total?label=Probar%200.9.2%20RC1%20(Vice%20UI)&color=ff4d8d&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.2-low-specs-rc.1/VODKA-LOW-SPECS-0.9.2-RC1.exe)
+[![Probar RC2 0.9.2 MSI 4.7 · descargas RC2](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v0.9.2-low-specs-rc.2/total?label=Probar%200.9.2%20RC2%20(MSI%204.7)&color=ff4d8d&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.2-low-specs-rc.2/VODKA-LOW-SPECS-0.9.2-RC2.exe)
 
 <sub>Contadores en vivo de descargas totales acumuladas en GitHub Releases.</sub>
 
@@ -38,20 +38,24 @@ Menú en español (**F10**), perfiles optimizados para poca memoria y **100 % co
 | Versión | Estado | Para quién es | Descarga |
 | :--- | :--- | :--- | :--- |
 | **`0.9.1` · MSI 4.5** | **Estable (Recomendada)** | Para jugar hoy con estabilidad probada sobre la base oficial VODKA `v0.9.1`. | [VODKA-LOW-SPECS-0.9.1.exe](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.1-low-specs/VODKA-LOW-SPECS-0.9.1.exe) |
-| **`0.9.2 RC1` · MSI 4.6** | **Pre-release experimental** | Incluye la **nueva UI estilo Vice City** (icono "V" rosa, diseño más limpio) y la **Fase 1 de memoria** (desactivada por defecto). | [VODKA-LOW-SPECS-0.9.2-RC1.exe](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.2-low-specs-rc.1/VODKA-LOW-SPECS-0.9.2-RC1.exe) |
+| **`0.9.2 RC2` · MSI 4.7** | **Pre-release recomendada para pruebas** | Auditoría **Multiport** (JAXE, Clancy, Daru, `larp-mb`, Tequila, Leila) + fixes **VODKA `v0.9.2`**, **UI Vice rosa** y **0 rebuilds de shaders**. | [VODKA-LOW-SPECS-0.9.2-RC2.exe](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.2-low-specs-rc.2/VODKA-LOW-SPECS-0.9.2-RC2.exe) |
+| **`0.9.2 RC1` · MSI 4.6** | Pre-release anterior | Primera versión con **UI estilo Vice City** (icono "V" rosa) y Fase 1 de memoria (`MSI_MEMORY_PHASE1=1`). | [VODKA-LOW-SPECS-0.9.2-RC1.exe](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.2-low-specs-rc.1/VODKA-LOW-SPECS-0.9.2-RC1.exe) |
 
 <details>
-<summary><strong>Cómo probar las optimizaciones experimentales de memoria en la RC1</strong></summary>
+<summary><strong>Cómo probar o revertir las opciones experimentales de RC2</strong></summary>
 
-En la **`0.9.2 RC1` (`v0.9.2-low-specs-rc.1`)**, las nuevas políticas de memoria vienen apagadas por defecto (`MSI_MEMORY_PHASE1=0`) para garantizar compatibilidad total. Para activarlas en pruebas:
+La **`0.9.2 RC2`** conserva el 100 % de tus shaders (25.904 programas NVIDIA). Para activar las opciones opt-in o volver exactamente a `RC1`:
 
 ```powershell
+# (Opcional) Activar alivio adaptativo de VRAM (Leila v2.2) en 4 GB:
+$env:MSI_47_STREAM_RELIEF = "1"
+# (Opcional) Activar la Fase 1 de memoria de RC1:
 $env:MSI_MEMORY_PHASE1 = "1"
-# (Opcional) Activar captura CSV extendida para comparar antes/después:
-$env:MSI_CAPTURE_DIR = "C:\temp\vodka-bench"
+# (Rollback instantáneo) Desactivar ajustes MSI 4.7 y volver a RC1:
+$env:MSI_47_MULTIPORT = "0"
 ```
 
-Para volver al comportamiento exacto de MSI 4.5, pon `MSI_MEMORY_PHASE1=0` o cierra la consola. Consulta [docs/MSI-4.6-ROLLBACK.md](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/experimental/msi-4.6-memory-phase1/docs/MSI-4.6-ROLLBACK.md).
+Consulta [docs/MSI-4.7-MULTIPORT-AUDIT.md](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/experimental/msi-4.7-multiport/docs/MSI-4.7-MULTIPORT-AUDIT.md) y [docs/MSI-4.7-ROLLBACK.md](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/experimental/msi-4.7-multiport/docs/MSI-4.7-ROLLBACK.md).
 
 </details>
 
