@@ -1,16 +1,16 @@
 <div align="center">
 
-# VODKA LOW SPECS 0.9
+# VODKA LOW SPECS 0.9.1 (MSI 4.5)
 
-**Nuevo [0.9.1 RC1 experimental](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9.1-low-specs-rc.1):** motor y lanzador recién compilados con optimizaciones de asignaciones de texturas y reciclaje DirectStorage, filtrado anisotrópico ×16 visible en español en F10, actualizador opcional dentro de la app conectado a este repositorio y toolkit de diagnóstico/benchmarking. Conserva tus ajustes y caché de shaders sin recompilación forzada; pruebas de FPS en partida pendientes. El botón habitual sigue descargando la versión `0.9` estable mientras pruebas el candidato.
+**Nueva versión estable [0.9.1 · MSI 4.5](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9.1-low-specs):** compilada sobre el lanzamiento oficial **`VODKA v0.9.1`** (`b97d1a94`) con todas las mejoras de **MSI 4.5** fusionadas (streaming FIFO más rápido al conducir, protección gradual de poca RAM en equipos ≤ 16 GB, correcciones de VRAM/recursos, caché NVIDIA `#5439` acotada a 6 GiB, reutilización de fences `#5441`, priorización adaptativa de pipelines, menú F10 en español actualizado y los 6 reemplazos de shaders de `v0.9.1`). Conserva tu caché de shaders NVIDIA sin recompilación completa (**3,563 pruebas unitarias pasadas, 0 fallos**). [Informe de validación](docs/VALIDACION-0.9.1.md).
 
 **6 GB – 4 GB VRAM SPECS · Portátiles NVIDIA RTX · RAM desde 16 GB**
 
-Motor comunitario basado en VODKA 0.9.0, con ajustes de memoria, streaming y un lanzador en español.
+Motor comunitario basado en VODKA 0.9.1 oficial, con ajustes de memoria, streaming y menú F10 en español.
 
-[![Release](https://img.shields.io/badge/Versión-LOW_SPECS_0.9-30363d?style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9-low-specs-ui.1) [![GPL](https://img.shields.io/badge/Licencia-GPL_3.0_or_later-30363d?style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/engine/msi-v090-tequila052/LICENSE)
+[![Release](https://img.shields.io/badge/Versión-LOW_SPECS_0.9.1_(MSI_4.5)-30363d?style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v0.9.1-low-specs) [![GPL](https://img.shields.io/badge/Licencia-GPL_3.0_or_later-30363d?style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/blob/main/LICENSE)
 
-[![Descargar EXE · descargas totales acumuladas](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargar%20EXE%20%C2%B7%20total%20acumulado&color=f58220&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9-low-specs-ui.1/VODKA-LOW-SPECS-0.9.exe)
+[![Descargar EXE · descargas totales acumuladas](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargar%20EXE%200.9.1%20%C2%B7%20total%20acumulado&color=f58220&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.1-low-specs/VODKA-LOW-SPECS-0.9.1.exe)
 
 
 <sub>Total de descargas de archivos de todas las versiones.</sub>
