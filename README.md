@@ -6,7 +6,7 @@
 Menú en español (**F10**), perfiles optimizados para poca memoria y **100 % compatible con tu caché de shaders NVIDIA**.
 
 [![Descargar Estable 0.9.1 · descargas totales](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargar%20Estable%200.9.1%20%C2%B7%20Descargas&color=f58220&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.1-low-specs/VODKA-LOW-SPECS-0.9.1.exe)
-[![Probar RC1 0.9.1 MSI 4.6 · descargas RC1](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v0.9.1-msi46-rc.1/total?label=Probar%20RC1%200.9.1%20(Vice%20UI)&color=ff4d8d&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.1-msi46-rc.1/VODKA-LOW-SPECS-0.9.1-RC1.exe)
+[![Probar RC1 0.9.2 MSI 4.6 · descargas RC1](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v0.9.2-low-specs-rc.1/total?label=Probar%200.9.2%20RC1%20(Vice%20UI)&color=ff4d8d&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.2-low-specs-rc.1/VODKA-LOW-SPECS-0.9.2-RC1.exe)
 
 <sub>Contadores en vivo de descargas totales acumuladas en GitHub Releases.</sub>
 
@@ -38,12 +38,12 @@ Menú en español (**F10**), perfiles optimizados para poca memoria y **100 % co
 | Versión | Estado | Para quién es | Descarga |
 | :--- | :--- | :--- | :--- |
 | **`0.9.1` · MSI 4.5** | **Estable (Recomendada)** | Para jugar hoy con estabilidad probada sobre la base oficial VODKA `v0.9.1`. | [VODKA-LOW-SPECS-0.9.1.exe](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.1-low-specs/VODKA-LOW-SPECS-0.9.1.exe) |
-| **`0.9.1` · MSI 4.6 RC1** | **Pre-release experimental** | Incluye la **nueva UI estilo Vice City** (icono "V" rosa, diseño más limpio) y la **Fase 1 de memoria** (desactivada por defecto). | [VODKA-LOW-SPECS-0.9.1-RC1.exe](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.1-msi46-rc.1/VODKA-LOW-SPECS-0.9.1-RC1.exe) |
+| **`0.9.2 RC1` · MSI 4.6** | **Pre-release experimental** | Incluye la **nueva UI estilo Vice City** (icono "V" rosa, diseño más limpio) y la **Fase 1 de memoria** (desactivada por defecto). | [VODKA-LOW-SPECS-0.9.2-RC1.exe](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.2-low-specs-rc.1/VODKA-LOW-SPECS-0.9.2-RC1.exe) |
 
 <details>
 <summary><strong>Cómo probar las optimizaciones experimentales de memoria en la RC1</strong></summary>
 
-En la **RC1 (`v0.9.1-msi46-rc.1`)**, las nuevas políticas de memoria vienen apagadas por defecto (`MSI_MEMORY_PHASE1=0`) para garantizar compatibilidad total. Para activarlas en pruebas:
+En la **`0.9.2 RC1` (`v0.9.2-low-specs-rc.1`)**, las nuevas políticas de memoria vienen apagadas por defecto (`MSI_MEMORY_PHASE1=0`) para garantizar compatibilidad total. Para activarlas en pruebas:
 
 ```powershell
 $env:MSI_MEMORY_PHASE1 = "1"
@@ -94,7 +94,7 @@ Mediciones reales de partida en **MSI Thin 15 B13UC (i5-13420H · RTX 3050 Lapto
 ## 5. Dudas frecuentes
 
 - **¿Tengo que borrar mi caché de shaders al actualizar?**  
-  **No.** Tanto `0.9.1 (MSI 4.5)` como `0.9.1 RC1 (MSI 4.6)` conservan intactos los **25,904 programas** de `nvidia.digests`.
+  **No.** Tanto `0.9.1 (MSI 4.5)` como `0.9.2 RC1 (MSI 4.6)` conservan intactos los **25,904 programas** de `nvidia.digests`.
 - **¿Por qué no veo la RC1 en la barra lateral derecha de GitHub?**  
   GitHub solo muestra en la portada la versión marcada como `Latest` (la estable `0.9.1`). Todas las *Pre-releases* están en la pestaña [Releases](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases).
 - **¿Los contadores de descargas son usuarios únicos?**  
@@ -110,7 +110,7 @@ Mediciones reales de partida en **MSI Thin 15 B13UC (i5-13420H · RTX 3050 Lapto
 
 ### Documentación del proyecto
 - **Estable 0.9.1 (MSI 4.5):** [Validación técnica](docs/VALIDACION-0.9.1.md) · [Hardware y fuentes](docs/HARDWARE.md) · [Diferencias técnicas](docs/DIFERENCIAS-0.9.md) · [Prueba de vídeo](docs/PRUEBA-VIDEO.md) · [FAQ](docs/FAQ.md)
-- **Experimental 0.9.1 RC1 (MSI 4.6 Fase 1):** en la rama [`experimental/msi-4.6-memory-phase1`](https://github.com/MiguelMfb/vodka-4GB-low-specs/tree/experimental/msi-4.6-memory-phase1/docs):
+- **Experimental 0.9.2 RC1 (MSI 4.6 Fase 1):** en la rama [`experimental/msi-4.6-memory-phase1`](https://github.com/MiguelMfb/vodka-4GB-low-specs/tree/experimental/msi-4.6-memory-phase1/docs):
   - `docs/MSI-4.6-MEMORY-AUDIT.md` (auditoría de 24+ módulos de memoria)
   - `docs/MSI-4.6-MEMORY-ARCHITECTURE.md` (telemetría V3 y MSI Memory Governor)
   - `docs/MSI-4.6-PHASE1-CHANGES.md` (cambios y 3,575+ tests unitarios)
