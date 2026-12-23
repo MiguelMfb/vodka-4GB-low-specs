@@ -5,8 +5,10 @@
 **Edición comunitaria de VODKA para PCs y portátiles con 4–6 GB de VRAM y 16 GB de RAM.**  
 Menú en español (**F10**), perfiles optimizados para poca memoria y **100 % compatible con tu caché de shaders NVIDIA**.
 
-[![Estable 0.9.1 (MSI 4.5)](https://img.shields.io/badge/Descargar_Estable-0.9.1_(MSI_4.5)-f97316?style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.1-low-specs/VODKA-LOW-SPECS-0.9.1.exe)
-[![Experimental 0.9.1 RC1 (MSI 4.6)](https://img.shields.io/badge/Probar_RC1-0.9.1_MSI_4.6_(Vice_UI)-ff4d8d?style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.1-msi46-rc.1/VODKA-LOW-SPECS-0.9.1-RC1.exe)
+[![Descargar Estable 0.9.1 · descargas totales](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargar%20Estable%200.9.1%20%C2%B7%20Descargas&color=f58220&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.1-low-specs/VODKA-LOW-SPECS-0.9.1.exe)
+[![Probar RC1 0.9.1 MSI 4.6 · descargas RC1](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v0.9.1-msi46-rc.1/total?label=Probar%20RC1%200.9.1%20(Vice%20UI)&color=ff4d8d&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v0.9.1-msi46-rc.1/VODKA-LOW-SPECS-0.9.1-RC1.exe)
+
+<sub>Contadores en vivo de descargas totales acumuladas en GitHub Releases.</sub>
 
 [![Ver todas las releases](https://img.shields.io/badge/Releases-Todas_las_versiones-30363d?style=flat-square)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases)
 [![Licencia GPL-3.0-or-later](https://img.shields.io/badge/Licencia-GPL_3.0_or_later-30363d?style=flat-square)](LICENSE)
