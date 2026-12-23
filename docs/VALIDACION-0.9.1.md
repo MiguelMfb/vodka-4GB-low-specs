@@ -48,6 +48,22 @@
 - `vodka.exe` (dentro del paquete): `525c4586215cbd189e477308a9572393df44935deef26e63c501a86896621754`
 - `vodka-launcher.exe` (v0.9.1 oficial verificado): `5b6c144fad206eb7d7ad7be08bff07b97ede90a575627a0dbac125fa06f0ef38`
 
-## 4. Alcance y límites
+## 4. Pruebas reales en partida (23 dic 2026 · MSI Thin 15 B13UC)
 
-Las pruebas unitarias, de empaquetado, compatibilidad de caché y migración del instalador se ejecutaron en Windows x64 nativo. Una comparativa A/B controlada de FPS (promedio, 1 % low y p99) frente a VODKA 0.9.1 estándar queda pendiente de medición dedicada.
+Extraídas directamente de los logs del motor (`larp_gpu::host`, `cardmem`, `dlssfg`), excluyendo menús y pantallas de carga (`< 1,000 draws/frame`). Configuración: **`1280 × 720` · DLSS Calidad (`DLSS INT8 L-INT8`) · DLSS FG 2× · Reflex On · Frame Warp On · Texturas y GI Medio, resto Bajo · Tráfico/Peatones 65 % · `draw_scale 30%`, `lod_scale 0.25`**.
+
+| Métrica | Sesión larga (~19.7 min · 236 ventanas) | Sesión ligera (~6.6 min · 79 ventanas) |
+|---|---:|---:|
+| FPS base reales (promedio / mediana) | **19.85** / **20.10 FPS** | **23.05** / **24.80 FPS** |
+| FPS base reales (mín – máx) | 11.8 – **26.5 FPS** | 3.5 – **28.4 FPS** |
+| FPS mostrados estimados (DLSS FG 2×) | **~39.7 FPS** *(picos ~53 FPS)* | **~46.1 FPS** *(picos ~56.8 FPS)* |
+| Frametime real promedio | **51.45 ms** | **50.51 ms** |
+| Frametime mediana / p95 / p99 | **49.2** / **56.3** / **60.0 ms** | **39.2** / **42.6** / **47.1 ms** |
+| PSO stalls / draws perdidos | **0** / **0** | 57 / 6 |
+| Tirones `>= 250 ms` | **4** | 12 |
+| VRAM promedio (pico / presupuesto) | **2,502 MB** *(4,630 / 3,367 MB)* | **2,316 MB** *(4,058 / 3,367 MB)* |
+| RAM física libre promedio (mín) | **1,810 MB** *(442 MB)* | **1,102 MB** *(329 MB)* |
+
+## 5. Alcance y límites
+
+Las pruebas unitarias, de empaquetado, compatibilidad de caché, migración del instalador y las dos sesiones de juego anteriores se ejecutaron en Windows x64 nativo sobre MSI Thin 15 B13UC (i5-13420H · RTX 3050 Laptop 4 GB · 16 GB RAM). Una comparativa A/B controlada en recorrido idéntico frente a VODKA 0.9.1 estándar queda pendiente.

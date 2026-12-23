@@ -19,13 +19,13 @@ Motor comunitario basado en VODKA 0.9.1 oficial, con ajustes de memoria, streami
 
 </div>
 
-> **Estado experimental.** El objetivo es 30 FPS reales sostenidos sin Frame Generation. Todavía no está demostrado. La prueba de juego disponible corresponde a una edición personalizada anterior RC4 **con FG activado**; sus resultados se muestran debajo con los FPS reales visibles. Las GPUs de 4 y 6 GB están por debajo de los 8 GB recomendados por upstream.
+> **Estado experimental.** El objetivo a largo plazo es 30 FPS reales sostenidos sin Frame Generation. Abajo se publican las **métricas reales medidas en partida con `VODKA LOW SPECS 0.9.1 (MSI 4.5)`** (`19.85 FPS` base promedio / `~39.7 FPS` mostrados con DLSS FG 2× en una sesión de ~20 min y `23.05 FPS` base / `~46.1 FPS` con FG 2× en una sesión de ~6.6 min en una RTX 3050 Laptop 4 GB), separando siempre FPS reales del título y FPS mostrados con FG. Las GPUs de 4 y 6 GB están por debajo de los 8 GB recomendados por upstream.
 
 ## Una edición para equipos con memoria limitada
 
-LOW SPECS conserva la base completa de VODKA 0.9.0 y adapta correcciones compatibles de Tequila. Añade presupuestos de memoria según RAM y commit disponibles, cachés acotadas, ajustes de DirectStorage y correcciones de descriptores. Mantiene F10 en español, perfiles personalizados, presets gráficos, telemetría, mandos y rutas DLSS/XeSS.
+LOW SPECS 0.9.1 (MSI 4.5) conserva la base completa de **`VODKA v0.9.1` oficial** y suma presupuestos adaptativos de memoria física/commit para equipos de 16 GB, caché NVIDIA acotada (`#5439`), reutilización de fences de paginación (`#5441`), priorización adaptativa de pipelines, tercer trabajador traductor dinámico en ráfagas y menú **F10 en español** con todas las opciones nuevas de `v0.9.1`.
 
-El inicio reúne novedades, documentación y 17 vistas del lanzador. La galería usa imágenes WebP locales, navegación manual y carga una captura al desplegarse; al cerrarla retira su fuente. No se ha medido una reducción de RAM real de la aplicación.
+El inicio reúne novedades, documentación y 17 vistas del lanzador. La galería usa imágenes WebP locales, navegación manual y carga una captura al desplegarse; al cerrarla retira su fuente.
 
 ![Inicio de VODKA LOW SPECS 0.9, demostración con datos ficticios](https://raw.githubusercontent.com/MiguelMfb/vodka-4GB-low-specs/engine/msi-v090-tequila052/launcher/public/ui-tour/inicio.webp)
 
@@ -38,7 +38,28 @@ El inicio reúne novedades, documentación y 17 vistas del lanzador. La galería
 | :---: | :---: | :---: |
 | **Intel Core i5-13420H** | **NVIDIA GeForce RTX 3050 Laptop · 4 GB VRAM** | **16 GB** |
 
-Equipo confirmado por el propietario. **Edición personalizada VODKA 0.9.0-rc.4 · FG activado · DLSS 2x · resolución interna 736 × 416 → salida 1280 × 720.** Las cifras siguientes proceden de una sesión de juego de esa edición; no constituyen una prueba de la nueva build ni una comparativa A/B contra VODKA normal.
+### Nuevas pruebas reales en VODKA LOW SPECS 0.9.1 (MSI 4.5) · 23 dic 2026
+
+Mediciones directas de los registros del motor (`larp_gpu::host` / `cardmem` / `dlssfg`, excluyendo menús y pantallas de carga `< 1,000 draws/frame`) con **`1280 × 720` · DLSS Calidad (`DLSS INT8 L-INT8`) · DLSS Frame Generation 2× · Reflex On · Frame Warp On · Texturas y GI en Medio, resto en Bajo · Tráfico y peatones 65 % · `draw_scale 30%`, `lod_scale 0.25`**:
+
+| Métrica (juego activo) | Sesión larga (~19.7 min · 236 ventanas) | Sesión ligera (~6.6 min · 79 ventanas) |
+| --- | ---: | ---: |
+| **FPS base reales (promedio / mediana)** | **19.85 FPS** / **20.10 FPS** | **23.05 FPS** / **24.80 FPS** |
+| **FPS base reales (mín / máx)** | 11.8 – **26.5 FPS** | 3.5 – **28.4 FPS** |
+| **FPS mostrados estimados con DLSS FG 2×** | **~39.7 FPS** *(picos ~53 FPS)* | **~46.1 FPS** *(picos ~56.8 FPS)* |
+| **Frametime real promedio** | **51.45 ms** | **50.51 ms** |
+| **Frametime mediana / p95 / p99** | **49.2 ms** / **56.3 ms** / **60.0 ms** | **39.2 ms** / **42.6 ms** / **47.1 ms** |
+| **Bloqueos de pipelines (PSO stalls)** | **0** *(0 draws perdidos)* | 57 *(carga inicial de zona)* |
+| **Tirones ≥ 250 ms en toda la sesión** | **4** *(en ~20 min)* | 12 |
+| **VRAM promedio (presupuesto Windows 3,367 MB)** | **2,502 MB** *(pico 4,630 MB)* | **2,316 MB** *(pico 4,058 MB)* |
+| **RAM física libre promedio (mínima)** | **1,810 MB** *(mín 442 MB)* | **1,102 MB** *(mín 329 MB)* |
+| **Carga media de escena** | 4,947 draws/frame | 3,632 draws/frame |
+
+> **Transparencia:** son sesiones reales jugadas en el equipo objetivo con la build publicada `v0.9.1-low-specs` (`MSI 4.5`). Una comparativa A/B en recorrido idéntico frente a `VODKA 0.9.1` sin modificar sigue pendiente.
+
+### Referencia histórica anterior (edición RC4 con ajustes en Medio)
+
+Equipo confirmado por el propietario. **Edición personalizada VODKA 0.9.0-rc.4 · FG activado · DLSS 2x · resolución interna 736 × 416 → salida 1280 × 720.** Las cifras siguientes proceden de la sesión anterior de referencia:
 
 **Estos resultados se lograron con escalado en modo Equilibrado y calidad gráfica en Medio**, según la configuración confirmada por el propietario:
 
