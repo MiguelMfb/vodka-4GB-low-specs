@@ -20,7 +20,7 @@ pub(super) fn enabled() -> bool {
 }
 
 pub(super) fn title(es: bool) -> &'static str {
-    if es { "VODKA LS · Ajustes" } else { "Settings" }
+    if es { "VODKA LSN · Ajustes" } else { "Settings" }
 }
 
 pub(super) fn page_names(es: bool) -> &'static [&'static str; 5] {
@@ -45,7 +45,7 @@ pub(super) fn page_about(page: usize, es: bool) -> &'static str {
         0 => "Pantalla, rendimiento, escalado y densidad del mundo (MSI 4-6 GB).",
         1 => "HDR, cámara, efectos de pantalla y opciones de overlay.",
         2 => "Leído por el juego; su efecto en este equipo es experimental.",
-        _ => "Opciones exclusivas del motor nativo Tequila v0.8.1.",
+        _ => "Opciones exclusivas del motor nativo Vodka LSN.",
     }
 }
 
@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     fn spanish_f10_catalog_has_all_pages_and_hints() {
-        assert_eq!(title(true), "VODKA LS · Ajustes");
+        assert_eq!(title(true), "VODKA LSN · Ajustes");
         assert_eq!(title(false), "Settings");
         assert_eq!(page_names(true), &["Imagen", "HDR y FX", "Pruebas", "Controles", "Nativo"]);
         assert_eq!(exit_row(false, true), ("Salir del juego", "Al escritorio"));

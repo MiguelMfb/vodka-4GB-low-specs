@@ -108,8 +108,8 @@ function open(host: HTMLElement, logoUrl: string, backdropUrl?: string): void {
   const brandCard = `
     <div class="vls-splash-card">
       <div class="vls-splash-v" aria-hidden="true">V</div>
-      <div class="vls-splash-title">VODKA LOW SPECS NATIVE 1.0</div>
-      <div class="vls-splash-sub">MOTOR TEQUILA 0.8.1 NATIVO · MSI 4–6 GB</div>
+      <div class="vls-splash-title">VODKA LSN 1.0</div>
+      <div class="vls-splash-sub">LOW SPECS NATIVE · MSI 4–6 GB</div>
     </div>`
 
   splash.dataset.mode = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'still' : 'ink'

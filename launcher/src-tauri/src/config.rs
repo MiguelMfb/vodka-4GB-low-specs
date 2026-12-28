@@ -372,6 +372,8 @@ impl Config {
             .filter(|dir| !dir.as_os_str().is_empty())
             .flat_map(|dir| {
                 [
+                    dir.join("Vodka-LSN.exe"),
+                    dir.join("bin").join("Vodka-LSN.exe"),
                     dir.join("tequila.exe"),
                     dir.join("bin").join("tequila.exe"),
                     dir.join("vodka.exe"),
@@ -821,7 +823,8 @@ pub fn is_launcher_exe(path: &Path) -> bool {
         .file_name()
         .and_then(|n| n.to_str())
         .is_some_and(|n| {
-            n.eq_ignore_ascii_case("tequila-launcher.exe")
+            n.eq_ignore_ascii_case("Vodka-LSN-Launcher.exe")
+                || n.eq_ignore_ascii_case("tequila-launcher.exe")
                 || n.eq_ignore_ascii_case("vodka-launcher.exe")
                 || n.eq_ignore_ascii_case("larp-launcher.exe")
         });
@@ -856,11 +859,11 @@ pub fn validate_path(key: &str, path: &Path) -> Result<()> {
                     && path
                         .extension()
                         .is_some_and(|ext| ext.eq_ignore_ascii_case("exe")),
-                "Select the TEQUILA executable (tequila.exe)"
+                "Selecciona el ejecutable de Vodka LSN (Vodka-LSN.exe)"
             );
             ensure!(
                 !is_launcher_exe(path),
-                "That is the launcher itself (tequila-launcher.exe). Select tequila.exe instead."
+                "Ese es el launcher (Vodka-LSN-Launcher.exe). Selecciona Vodka-LSN.exe en su lugar."
             );
         }
         "dataDir" => {
@@ -896,41 +899,50 @@ pub fn migrate_core_exe(paths: &mut Paths, beside: Option<&Path>) -> bool {
         .larp_exe
         .file_name()
         .and_then(|n| n.to_str())
-        .is_some_and(|n| n.eq_ignore_ascii_case("larp.exe") || n.eq_ignore_ascii_case("vodka.exe"));
+        .is_some_and(|n| {
+            n.eq_ignore_ascii_case("larp.exe")
+                || n.eq_ignore_ascii_case("vodka.exe")
+                || n.eq_ignore_ascii_case("tequila.exe")
+        });
     if is_legacy_name
         && let Some(parent) = paths.larp_exe.parent()
     {
-        let sibling = parent.join("tequila.exe");
-        if sibling.is_file() {
-            paths.larp_exe = sibling;
-            return true;
+        for name in ["Vodka-LSN.exe", "tequila.exe"] {
+            let sibling = parent.join(name);
+            if sibling.is_file() && sibling != paths.larp_exe {
+                paths.larp_exe = sibling;
+                return true;
+            }
         }
     }
     if (paths.larp_exe.as_os_str().is_empty() || !paths.larp_exe.is_file())
         && let Some(dir) = beside
     {
-        let beside_tequila = dir.join("tequila.exe");
-        if beside_tequila.is_file() {
-            paths.larp_exe = beside_tequila;
-            return true;
+        for name in ["Vodka-LSN.exe", "tequila.exe"] {
+            let beside_core = dir.join(name);
+            if beside_core.is_file() {
+                paths.larp_exe = beside_core;
+                return true;
+            }
         }
     }
     false
 }
 
-/// A release extracted into a new folder and started from its own launcher
-/// kept running the engine of the old folder, whose path was saved. When the
-/// `tequila.exe` beside this launcher is from this launcher's release and the
-/// saved one is not, the saved path moves to it. An engine of the same
-/// release elsewhere, or one beside that is from another release, is kept.
 pub fn follow_matching_engine(
     paths: &mut Paths,
     beside: &Path,
     own_id: &str,
     read_id: impl Fn(&Path) -> Option<String>,
 ) -> bool {
-    let candidate = beside.join("tequila.exe");
-    if !candidate.is_file() || paths.larp_exe == candidate {
+    let candidate = ["Vodka-LSN.exe", "tequila.exe"]
+        .into_iter()
+        .map(|name| beside.join(name))
+        .find(|p| p.is_file());
+    let Some(candidate) = candidate else {
+        return false;
+    };
+    if paths.larp_exe == candidate {
         return false;
     }
     if read_id(&candidate).as_deref() != Some(own_id) {

@@ -995,7 +995,7 @@ function getPageTitleHtml(): string {
   if (tab !== 'Play') return esc(tab)
   if (gameRuns()) return 'Playing'
   if (process?.active && process.kind === 'shaders') return 'Preparing <b>shaders</b>'
-  if (!ready) return 'Set up <b>TEQUILA</b>'
+  if (!ready) return 'Configurar <b>Vodka LSN</b>'
   return 'Ready to <b>play</b>'
 }
 
@@ -1003,8 +1003,8 @@ function getTopbarSubtitle(): string {
   switch (tab) {
     case 'Play':
       return ready
-        ? `TEQUILA v${boot?.appVersion ?? ''} · Quick settings save automatically and apply when the game starts.`
-        : 'Two steps: point TEQUILA at the game and at tequila.exe. Everything else is set up for you.'
+        ? `Vodka LSN v${boot?.appVersion ?? ''} · Los ajustes rápidos se guardan automáticamente al iniciar.`
+        : 'Dos pasos: indica la carpeta del juego y Vodka-LSN.exe. El resto se configura solo.'
     case 'Setup':
       return 'Checks your PC for the usual causes of crashes and low FPS, and fixes them in one click.'
     case 'Settings':
@@ -1530,7 +1530,7 @@ function renderFirstRunSetup(): string {
         <li class="setup-step ${step2Done ? 'done' : step1Done ? 'now' : ''}">
           <span class="step-num">${step2Done ? icons.check : '2'}</span>
           <div class="step-copy">
-            <strong>Locate tequila.exe</strong>
+            <strong>Localizar Vodka-LSN.exe</strong>
             <small class="${pathStates.larpExe.state === 'error' ? 'bad' : ''}">${esc(
               step2Done ? config.paths.larpExe : pathStates.larpExe.state === 'error' ? pathStates.larpExe.detail : 'Found automatically when placed beside the launcher',
             )}</small>
@@ -1711,7 +1711,7 @@ function renderQuickGraphicsInner(): string {
       )}
       <div class="quick-item quick-item-engine">
         <div class="quick-copy">
-          <span class="quick-label">Motor Nativo Tequila 0.8.1 + MSI 4–6 GB</span>
+          <span class="quick-label">Motor Nativo Vodka LSN + MSI 4–6 GB</span>
           <small class="quick-hint">ReBAR nativo · Heaps de texturas 16 MiB · Márgenes 4–6 GB + Spill L0 · CPU híbrida 4P+4E</small>
         </div>
         <div class="quick-pair">
@@ -1742,7 +1742,7 @@ function renderMsiLowSpecsCard(): string {
     <section class="vls-msi-card" id="vls-msi-card" aria-label="Perfiles VODKA LOW SPECS MSI 4-6 GB" data-no-i18n>
       <div class="vls-msi-head">
         <div class="vls-msi-head-left">
-          <h2 class="vls-msi-title">Perfiles VODKA LOW SPECS · Motor Nativo Tequila 0.8.1</h2>
+          <h2 class="vls-msi-title">Perfiles Vodka LSN · Motor Nativo (4–6 GB)</h2>
           <p class="vls-msi-sub">${esc(info.detail)}</p>
         </div>
         <span class="vls-tier-pill" data-tier="${info.tier}">
@@ -2673,7 +2673,7 @@ function renderAppearanceSection(): string {
             <div class="setting-label-row">
               <span class="setting-label">Color Theme</span>
             </div>
-            <p class="setting-desc">Applies to the TEQUILA launcher and all in-game overlays (F9 performance HUD, F10 menu, pipeline progress). Default: Sunset.</p>
+            <p class="setting-desc">Se aplica al launcher Vodka LSN y a los overlays del juego (HUD F9, menú F10, progreso de shaders). Predeterminado: Vice.</p>
           </div>
           <div class="setting-control-cell">
             <div class="theme-presets-inline">${chips}</div>
@@ -2999,7 +2999,7 @@ function renderAbout(): string {
   return `
       <div class="adv-section about-section" id="about-tequila">
         <h3 class="adv-section-title">About</h3>
-        <p class="about-line"><span data-no-i18n>Tequila v${esc(boot?.appVersion || packageVersion)}</span>
+        <p class="about-line"><span data-no-i18n>Vodka LSN v${esc(boot?.appVersion || packageVersion)}</span>
           <button type="button" class="link-btn about-replay" data-action="replay-intro">Replay intro</button></p>
         <div class="about-credits">${credits}</div>
         <p class="about-credit">Fork of VK, licensed under GPL-3.0-or-later. ATTRIBUTION.md lists every author, version and library.</p>
@@ -5734,13 +5734,13 @@ function renderVodkaModal(): void {
       <div class="vls-modal" data-no-i18n>
         <div class="vls-modal-top">
           <div>
-            <span class="vls-modal-kicker"><span class="dot live"></span>Actualización recomendada · Motor Nativo</span>
+            <span class="vls-modal-kicker"><span class="dot live"></span>Actualización recomendada · Vodka LSN</span>
             <h2 class="vls-modal-title">${esc(releaseTitle)}</h2>
           </div>
           <button type="button" class="btn sm icon-only ghost" data-action="dismiss-update" aria-label="Cerrar">${icons.close}</button>
         </div>
         <p class="vls-modal-lead">
-          Ya está disponible una nueva versión con el <strong>Motor de Renderizado Nativo (Tequila v0.8.1)</strong>, que ha demostrado mejoras importantes en rendimiento real, estabilidad de frametime y consumo de RAM y VRAM en equipos de 4–6 GB.
+          Ya está disponible una nueva versión de <strong>Vodka LSN</strong> con <strong>Motor de Renderizado Nativo</strong>, que ha demostrado mejoras importantes en rendimiento real, estabilidad de frametime y menor consumo de RAM y VRAM en equipos de 4–6 GB.
         </p>
         <ul class="vls-modal-highlights">
           <li><strong>Renderizado D3D12 Nativo + ReBAR:</strong> elimina la traducción de comandos por fotograma y reduce los tirones en conducción rápida.</li>
@@ -5767,16 +5767,16 @@ function renderVodkaModal(): void {
       <div class="vls-modal" data-no-i18n>
         <div class="vls-modal-top">
           <div>
-            <span class="vls-modal-kicker"><span class="dot live"></span>VODKA LOW SPECS NATIVE 1.0</span>
+            <span class="vls-modal-kicker"><span class="dot live"></span>VODKA LSN 1.0</span>
             <h2 class="vls-modal-title">¡Ahora con Motor de Renderizado Nativo!</h2>
           </div>
           <button type="button" class="btn sm icon-only ghost" data-action="dismiss-welcome-modal" aria-label="Cerrar">${icons.close}</button>
         </div>
         <p class="vls-modal-lead">
-          Esta edición integra el <strong>Motor Nativo de Tequila v0.8.1</strong> adaptado para laptops y PCs de <strong>4–6 GB VRAM y 16 GB RAM</strong>, con mejoras importantes en rendimiento, estabilidad de frametime y menor consumo de memoria.
+          <strong>Vodka LSN 1.0</strong> incorpora un nuevo <strong>Motor de Renderizado Nativo</strong> enfocado en portátiles y PCs de <strong>4–6 GB VRAM y 16 GB RAM</strong>, con mejoras importantes en rendimiento real, estabilidad de frametime y menor consumo de memoria.
         </p>
         <ul class="vls-modal-highlights">
-          <li><strong>Motor Nativo activado por defecto:</strong> aprovecha ReBAR directo a D3D12 (el modo Clásico v0.8.1 sigue disponible como respaldo).</li>
+          <li><strong>Motor Nativo activado por defecto:</strong> aprovecha ReBAR directo a D3D12 (el modo Clásico sigue disponible como respaldo).</li>
           <li><strong>Optimizado para MSI 4–6 GB:</strong> heaps de 16 MiB, márgenes proporcionales de VRAM, spill automático a RAM L0 y límite híbrido 4P+4E.</li>
           <li><strong>Primer arranque:</strong> solo prepara <code>native\\render.pack</code> una vez desde tu copia del juego; pulsa <strong>F10</strong> dentro para el menú en español.</li>
         </ul>
@@ -5807,8 +5807,8 @@ function drawUpdateUi(): void {
       railBtn.innerHTML = `<span class="dot live"></span><span class="rail-update-label">Update v${esc(updateInfo.latestVersion)}</span>`
       railBtn.title = `TEQUILA v${updateInfo.latestVersion} is available — click to install`
     } else {
-      railBtn.innerHTML = `<span class="rail-update-ver">v${esc(version)}</span>`
-      railBtn.title = `TEQUILA v${version} — click to check for updates`
+      railBtn.innerHTML = `<span class="rail-update-ver">Vodka LSN v${esc(version)}</span>`
+      railBtn.title = `Vodka LSN v${version} — buscar actualizaciones`
     }
   }
 
@@ -5849,7 +5849,7 @@ function drawUpdateUi(): void {
     banner.innerHTML = `
       <div class="update-banner-head">
         <div class="update-banner-copy">
-          <strong>TEQUILA v${esc(updateInfo.latestVersion)} is available</strong>
+          <strong>Vodka LSN v${esc(updateInfo.latestVersion)} disponible</strong>
           <small>Installed v${esc(updateInfo.currentVersion)}${esc(sizeText)} · Verified with SHA-256 from ${esc(updateInfo.source ?? 'GitHub')}</small>
         </div>
         <div class="update-banner-actions">
@@ -5877,7 +5877,7 @@ async function checkForUpdates(manual: boolean): Promise<void> {
     if (info.updateAvailable) {
       updateDismissed = false
     } else if (manual) {
-      setNotice(`TEQUILA v${info.currentVersion} is up to date.`)
+      setNotice(`Vodka LSN v${info.currentVersion} está actualizado.`)
     }
   } catch (error) {
     if (manual) setNotice(error, true)
@@ -5890,7 +5890,7 @@ async function checkForUpdates(manual: boolean): Promise<void> {
 async function installUpdate(): Promise<void> {
   if (updateInstalling) return
   if (isBusyProcess()) {
-    setNotice('Stop TEQUILA before installing an update.', true)
+    setNotice('Cierra Vodka LSN antes de instalar una actualización.', true)
     return
   }
   if (runtimeBusy) {
@@ -6439,12 +6439,12 @@ function mountShell(): void {
     <div class="app-frame teq-shell" id="app-frame" data-tab="${tab}">
       <header class="top-nav" data-tauri-drag-region>
         <div class="top-nav-brand" data-tauri-drag-region>
-          <button type="button" class="brand-home" data-tab="Play" title="VODKA LOW SPECS — Inicio" data-no-i18n>
+          <button type="button" class="brand-home" data-tab="Play" title="Vodka LSN — Inicio" data-no-i18n>
             <span class="vls-brand-lockup">
               <span class="vls-brand-badge" aria-hidden="true">V</span>
               <span class="vls-brand-text">
-                <span class="vls-brand-name">VODKA LOW SPECS</span>
-                <span class="vls-brand-sub">NATIVE 1.0 · Tequila 0.8.1</span>
+                <span class="vls-brand-name">VODKA LSN</span>
+                <span class="vls-brand-sub">LOW SPECS NATIVE 1.0</span>
               </span>
             </span>
           </button>
@@ -6472,10 +6472,10 @@ function mountShell(): void {
             ${icons.report}<span>Report a problem</span>
           </button>
           <button type="button" class="vls-top-github-btn" data-action="open-link" data-link="vodka-github" title="MiguelMfb/vodka-4GB-low-specs en GitHub" data-no-i18n>
-            <span>VODKA LS GitHub</span>
+            <span>Vodka LSN GitHub</span>
           </button>
-          <button type="button" class="top-ver-btn" id="rail-update-btn" data-action="check-update" title="Versión VODKA LOW SPECS NATIVE 1.0">
-            <span class="rail-update-ver">NATIVE 1.0 · v${esc(boot?.appVersion || packageVersion)}</span>
+          <button type="button" class="top-ver-btn" id="rail-update-btn" data-action="check-update" title="Buscar actualizaciones de Vodka LSN">
+            <span class="rail-update-ver">Vodka LSN v${esc(boot?.appVersion || packageVersion)}</span>
           </button>
           <div class="win-controls" aria-label="Window controls">
             <button type="button" class="win-btn" data-action="win-min" title="Minimize" aria-label="Minimize window">${icons.winMin}</button>
@@ -6498,8 +6498,8 @@ function mountShell(): void {
                     <div class="vls-hero-lockup">
                       <span class="vls-hero-mark" aria-hidden="true">V</span>
                       <div class="vls-hero-wordmark">
-                        <span class="vls-hero-title">VODKA LOW SPECS NATIVE 1.0</span>
-                        <span class="vls-hero-engine-chip"><span class="dot"></span>Motor Nativo Tequila 0.8.1 · Optimizado MSI 4–6 GB</span>
+                        <span class="vls-hero-title">VODKA LSN 1.0</span>
+                        <span class="vls-hero-engine-chip"><span class="dot"></span>Motor Nativo · Optimizado MSI 4–6 GB</span>
                       </div>
                     </div>
                   </div>

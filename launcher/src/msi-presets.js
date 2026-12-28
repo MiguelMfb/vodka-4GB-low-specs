@@ -146,13 +146,13 @@ export function classifyVramTierLabel(vramBytes) {
   if (gib <= 9.6) {
     return {
       tier: '8gb',
-      badge: '8 GB · STOCK TEQUILA',
-      detail: 'Motor Nativo Tequila v0.8.1 sin restricciones de 4–6 GB',
+      badge: '8 GB · NATIVO',
+      detail: 'Motor Nativo Vodka LSN sin restricciones de 4–6 GB',
     }
   }
   return {
     tier: 'high',
-    badge: 'HIGH VRAM · STOCK',
-    detail: 'Motor Nativo Tequila v0.8.1 a máxima capacidad',
+    badge: 'HIGH VRAM · NATIVO',
+    detail: 'Motor Nativo Vodka LSN a máxima capacidad',
   }
 }

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "VODKA LOW SPECS NATIVE 1.0",
+  "productName": "Vodka LSN",
   "version": "1.0.0",
-  "identifier": "app.tequila.launcher",
+  "identifier": "app.vodkalsn.launcher",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -13,7 +13,7 @@
     "windows": [{
       "label": "main",
       "create": false,
-      "title": "VODKA LOW SPECS NATIVE 1.0",
+      "title": "Vodka LSN 1.0",
       "decorations": false,
       "center": true,
       "width": 1280,

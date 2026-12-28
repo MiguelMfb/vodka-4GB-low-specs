@@ -9,6 +9,7 @@ node_modules/
 /launcher/src-tauri/target/
 /launcher/dist/
 /launcher/.xwin-cache/
+.pnpm-store/
 
 # Artifacts & game files (never committed)
 *.log

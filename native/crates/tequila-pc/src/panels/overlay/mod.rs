@@ -236,7 +236,7 @@ impl Facts {
                     } else {
                         theme::PINK
                     };
-                    rows.push(small("VODKA LS", badge, colour));
+                    rows.push(small("VODKA LSN", badge, colour));
                 }
             }
             parts.push(rows);

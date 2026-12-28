@@ -50,7 +50,7 @@ impl Source {
         }
     }
 }
-pub const ASSET_NAME: &str = "tequila-win64.zip";
+pub const ASSET_NAME: &str = "Vodka-LSN-win64.zip";
 pub const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -303,9 +303,9 @@ pub fn check() -> Result<UpdateInfo> {
             current_version: CURRENT_VERSION.to_owned(),
             latest_version: CURRENT_VERSION.to_owned(),
             update_available: false,
-            release_name: format!("VODKA LOW SPECS NATIVE 1.0 (v{CURRENT_VERSION})"),
+            release_name: format!("Vodka LSN v{CURRENT_VERSION}"),
             release_url: "https://github.com/MiguelMfb/vodka-4GB-low-specs".to_owned(),
-            notes: "VODKA LOW SPECS NATIVE 1.0 sobre Tequila v0.8.1 (repositorio de actualizaciones no configurado).".to_owned(),
+            notes: "Vodka LSN 1.0 (repositorio de actualizaciones no configurado).".to_owned(),
             asset_url: None,
             asset_size: None,
             checksums_url: None,
@@ -631,7 +631,13 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
     let second = iter.next();
     match (first, second) {
         (
-            "tequila.exe" | "tequila-launcher.exe" | "LICENSE" | "ATTRIBUTION.md" | "README.md"
+            "Vodka-LSN.exe"
+            | "Vodka-LSN-Launcher.exe"
+            | "tequila.exe"
+            | "tequila-launcher.exe"
+            | "LICENSE"
+            | "ATTRIBUTION.md"
+            | "README.md"
             | "CHANGELOG.md",
             None,
         ) => Some(clean),
@@ -756,7 +762,8 @@ fn recover(root: &Path, launched: Option<&Path>) -> Result<()> {
             });
             ensure!(
                 (checked.as_ref() == Some(path) || retired)
-                    && path != Path::new("tequila-launcher.exe"),
+                    && path != Path::new("Vodka-LSN-Launcher.exe")
+                && path != Path::new("tequila-launcher.exe"),
                 "Unexpected rollback destination"
             );
             let dest = root.join(path);
@@ -913,10 +920,10 @@ fn apply_archive(archive_file: File, install_dir: &Path) -> Result<(Option<Vec<u
             "Archive member {} exceeded size limit",
             rel.display()
         );
-        if rel == Path::new("tequila-launcher.exe") {
+        if rel == Path::new("Vodka-LSN-Launcher.exe") || rel == Path::new("tequila-launcher.exe") {
             launcher_bytes = Some(bytes);
         } else {
-            if rel == Path::new("tequila.exe") {
+            if rel == Path::new("Vodka-LSN.exe") || rel == Path::new("tequila.exe") {
                 installed_tequila_exe = true;
             }
             entries.push((rel, bytes));
@@ -925,14 +932,14 @@ fn apply_archive(archive_file: File, install_dir: &Path) -> Result<(Option<Vec<u
 
     ensure!(
         !entries.is_empty() || launcher_bytes.is_some(),
-        "Downloaded release archive contained no TEQUILA files"
+        "Downloaded release archive contained no Vodka LSN files"
     );
 
-    // Replace tequila.exe first so if an external game process holds a lock we abort cleanly
+    // Replace core engine exe first so if an external game process holds a lock we abort cleanly
     // before touching shader-replace/ or the launcher executable.
     // The native version's files come next, for the same reason.
     entries.sort_by_key(|(rel, _)| match rel {
-        rel if rel == Path::new("tequila.exe") => 0,
+        rel if rel == Path::new("Vodka-LSN.exe") || rel == Path::new("tequila.exe") => 0,
         rel if rel.starts_with(crate::native::FOLDER) => 1,
         _ => 2,
     });
@@ -1043,7 +1050,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path) -> Res
 
     let mut relaunch_target = current_exe.clone();
     if let Some(new_launcher) = launcher_bytes {
-        let canonical_launcher = install_dir.join("tequila-launcher.exe");
+        let canonical_launcher = install_dir.join("Vodka-LSN-Launcher.exe");
         if canonical_launcher != current_exe {
             let _ = write_atomic_file(&canonical_launcher, &new_launcher);
             relaunch_target = canonical_launcher;
@@ -1053,7 +1060,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path) -> Res
     emit_progress(
         app,
         "restarting",
-        format!("Updated to v{} — restarting TEQUILA…", info.latest_version),
+        format!("Actualizado a v{} — reiniciando Vodka LSN…", info.latest_version),
         0,
         None,
     );

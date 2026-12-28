@@ -1,10 +1,10 @@
 <div align="center">
 
-# VODKA LOW SPECS NATIVE 1.0
+# Vodka LSN 1.0 · VODKA LOW SPECS NATIVE
 
-**Motor de renderizado Nativo de Tequila `v0.8.1` + optimizaciones adaptativas MSI para portátiles y PCs con 4–6 GB de VRAM y 16 GB de RAM + interfaz personalizada VODKA Vice en español.**
+**Edición nativa de VODKA LOW SPECS enfocada en portátiles y PCs con 4–6 GB de VRAM y 16 GB de RAM + interfaz personalizada Vodka Vice en español.**
 
-[![Descargar VODKA LOW SPECS NATIVE 1.0](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v1.0.0/total?label=Descargar%20NATIVE%201.0%20%C2%B7%20Descargas&color=ff4d9e&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v1.0.0/VODKA-LOW-SPECS-NATIVE-1.0-win64.zip)
+[![Descargar Vodka LSN 1.0](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/v1.0.0/total?label=Descargar%20Vodka%20LSN%201.0%20%C2%B7%20Descargas&color=ff4d9e&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/download/v1.0.0/Vodka-LSN-win64.zip)
 [![Descargas totales acumuladas](https://img.shields.io/github/downloads/MiguelMfb/vodka-4GB-low-specs/total?label=Descargas%20Totales%20Repo&color=5cebff&cacheSeconds=300&style=for-the-badge)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases)
 
 [![Ver todas las releases](https://img.shields.io/badge/Releases-Todas_las_versiones-30363d?style=flat-square)](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases)
@@ -46,12 +46,12 @@ Tequila `v0.8.1` de serie está calibrado para tarjetas de **8–16 GB VRAM** (c
 > **Importante:** Este proyecto es **100 % open-source (GPL-3.0-or-later)** y **no incluye archivos del juego, claves, partidas ni DLLs propietarias**. Necesitas tu propia copia legítima del juego.
 
 ### Paso 1 · Descarga y extracción
-1. Descarga **`VODKA-LOW-SPECS-NATIVE-1.0-win64.zip`** desde la sección [Releases](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v1.0.0).
+1. Descarga **`Vodka-LSN-win64.zip`** desde la sección [Releases](https://github.com/MiguelMfb/vodka-4GB-low-specs/releases/tag/v1.0.0).
 2. Descomprime la carpeta en una unidad SSD/NVMe con al menos **10 GB libres** (necesarios para generar `native\render.pack` y caché de pipelines la primera vez).
-   - No sobrescribas tu antigua carpeta de VODKA `0.9.x` si quieres conservar esa instalación aparte; usa una carpeta limpia como `C:\Juegos\VODKA-LS-Native-1.0\`.
+   - No sobrescribas tu antigua carpeta de VODKA `0.9.x` si quieres conservar esa instalación aparte; usa una carpeta limpia como `C:\Juegos\Vodka-LSN-1.0\`.
 
 ### Paso 2 · Abrir el launcher y seleccionar tu copia del juego
-1. Ejecuta **`tequila-launcher.exe`** (verás el título **VODKA LOW SPECS NATIVE 1.0** y la interfaz en español).
+1. Ejecuta **`Vodka-LSN-Launcher.exe`** (motor principal: **`Vodka-LSN.exe`**). Verás el modal de bienvenida de **Vodka LSN 1.0** y la interfaz personalizada en español.
 2. Ve a **Ajustes → Juego y rutas** (o usa la guía de primer arranque en **Jugar**) y selecciona la carpeta de **tu copia legítima del juego**.
 3. Abre la pestaña **Runtimes** y verifica o instala los runtimes necesarios (especialmente **NVIDIA Streamline / DLSS** y **MFG-Unlocker** si vas a usar Frame Generation `2×` en RTX 3050).
 4. En **Configuración de PC (PC Setup)** revisa que tengas:

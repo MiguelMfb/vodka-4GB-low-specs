@@ -351,7 +351,7 @@ mod win {
             let name = utf16_z_to_string(&entry.sz_exe_file).to_ascii_lowercase();
             // (Not a `tequila.exe` that only prepares the native version, nor its program at that work.)
             let pid = entry.th32_process_id;
-            if matches!(name.as_str(), "tequila.exe" | "vodka.exe" | "larp.exe")
+            if matches!(name.as_str(), "vodka-lsn.exe" | "tequila.exe" | "vodka.exe" | "larp.exe")
                 && !crate::native::is_native_process(pid)
                 && !crate::native::is_helper_process(pid)
             {

@@ -452,9 +452,9 @@ foreach ($source in $rawSources) {
     # fresh above, as tequila.exe embeds these outputs.
 }
 
-$package = 'tequila-win64'
+$package = 'Vodka-LSN-win64'
 $zipName = "$package.zip"
-$setupName = 'TEQUILA-Setup.exe'
+$setupName = 'Vodka-LSN-Setup.exe'
 $dist = Join-Path $repo 'dist'
 $release = Join-Path $dist $package
 $stage = Join-Path $dist ('.release-' + [guid]::NewGuid().ToString('N') + '.part')
@@ -462,7 +462,7 @@ $payload = Join-Path $stage $package
 $backup = Join-Path $stage 'previous'
 $makensis = if (-not $SkipInstaller) { Find-Makensis } else { $null }
 
-$rootFiles = @('tequila.exe', 'tequila-launcher.exe', 'LICENSE', 'ATTRIBUTION.md', 'README.md', 'CHANGELOG.md')
+$rootFiles = @('Vodka-LSN.exe', 'Vodka-LSN-Launcher.exe', 'LICENSE', 'ATTRIBUTION.md', 'README.md', 'CHANGELOG.md')
 $subfolders = @{
     'scripts' = '^get-runtimes\.ps1$'
     'licenses' = '^(D3D12MA-(LICENSE|NOTICES)|VI-Ultrawide-CREDITS|(D3D12|libdeflate|opus|RenoDX)-LICENSE)\.txt$'
@@ -566,8 +566,8 @@ try {
     foreach ($folder in $subfolders.Keys) {
         New-Item -ItemType Directory -Path (Join-Path $payload $folder) | Out-Null
     }
-    Copy-Item -LiteralPath $exe -Destination (Join-Path $payload 'tequila.exe')
-    Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $payload 'tequila-launcher.exe')
+    Copy-Item -LiteralPath $exe -Destination (Join-Path $payload 'Vodka-LSN.exe')
+    Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $payload 'Vodka-LSN-Launcher.exe')
     foreach ($name in $copies.Keys) {
         Copy-Item -LiteralPath (Join-Path $repo $copies[$name]) -Destination (Join-Path $payload $name)
     }
@@ -591,7 +591,7 @@ try {
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = Join-Path $stage $zipName
-    $entryNames = @('tequila.exe', 'tequila-launcher.exe') + @($nativeFiles.Keys) + @($copies.Keys) +
+    $entryNames = @('Vodka-LSN.exe', 'Vodka-LSN-Launcher.exe') + @($nativeFiles.Keys) + @($copies.Keys) +
         @('licenses/D3D12-LICENSE.txt') +
         @($shaderFiles.Keys | ForEach-Object { "shader-replace/$_" })
     $archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
@@ -631,7 +631,7 @@ try {
                 throw "Zipped $name differs from its build output."
             }
         }
-        foreach ($name in @('tequila.exe', 'tequila-launcher.exe')) {
+        foreach ($name in @('Vodka-LSN.exe', 'Vodka-LSN-Launcher.exe')) {
             $memory = New-Object IO.MemoryStream
             $stream = $entries[$name].Open()
             try { $stream.CopyTo($memory) } finally { $stream.Dispose() }

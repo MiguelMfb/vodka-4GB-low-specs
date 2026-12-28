@@ -38,8 +38,8 @@ export const PALETTE_PRESETS: PalettePreset[] = [
   {
     id: 'sunset',
     backendPreset: 'sunset',
-    name: 'VODKA Vice',
-    tagline: 'VODKA LOW SPECS — Vice neon pink & cyan glass',
+    name: 'Vodka LSN Vice',
+    tagline: 'Vodka LSN — Vice neon pink & cyan glass',
     scheme: 'dark',
     tokens: {
       bg: '#07080d',
