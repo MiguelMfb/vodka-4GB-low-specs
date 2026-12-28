@@ -1,0 +1,429 @@
+/* ============================================================================
+ * VODKA LOW SPECS · Custom Vice Neon UI Layer over Tequila v0.8.1 Launcher
+ * ----------------------------------------------------------------------------
+ * Gives the launcher a distinctive Vice-City pink/cyan dark identity while
+ * preserving every Tequila v0.8.1 module (Mods, Marketplace, Trophies, Sound,
+ * Ctrl+K search, Native Shader Preparation).
+ * ============================================================================ */
+
+:root,
+:root[data-theme="sunset"] {
+  --vls-pink: #ff4d9e;
+  --vls-pink-soft: rgb(255 77 158 / 0.16);
+  --vls-cyan: #5cebff;
+  --vls-cyan-soft: rgb(92 235 255 / 0.14);
+  --vls-grad: linear-gradient(115deg, #ff4d9e 0%, #c04bff 52%, #5cebff 100%);
+  --accent: #ff4d9e;
+}
+
+/* Custom VODKA LOW SPECS monogram & wordmark in header + hero */
+.vls-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.vls-brand-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--vls-grad);
+  color: #07080d;
+  font: 900 15px/1 var(--font-display, var(--font-sans));
+  letter-spacing: -0.04em;
+  box-shadow: 0 0 14px rgb(255 77 158 / 0.45);
+  flex: none;
+}
+
+.vls-brand-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.05;
+}
+
+.vls-brand-name {
+  font: 800 12.5px/1.1 var(--font-display, var(--font-sans));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: var(--vls-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.vls-brand-sub {
+  font: 600 9.5px/1.1 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+}
+
+/* Hero VODKA LOW SPECS mark */
+.vls-hero-lockup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.vls-hero-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--vls-grad);
+  color: #07080d;
+  font: 900 30px/1 var(--font-display, var(--font-sans));
+  letter-spacing: -0.05em;
+  box-shadow:
+    0 8px 28px rgb(255 77 158 / 0.4),
+    0 0 0 1px rgb(255 255 255 / 0.18) inset;
+  flex: none;
+}
+
+.vls-hero-wordmark {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vls-hero-title {
+  font: 900 clamp(20px, 2.2vw, 28px)/1 var(--font-display, var(--font-sans));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: linear-gradient(95deg, #ffffff 0%, #ffb5d8 48%, #9ff4ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 2px 20px rgb(255 77 158 / 0.25);
+}
+
+.vls-hero-engine-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 77 158 / 0.42);
+  background: rgb(18 12 30 / 0.72);
+  color: #ffc2df;
+  font: 700 10.5px/1.2 var(--font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.vls-hero-engine-chip .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vls-cyan);
+  box-shadow: 0 0 8px var(--vls-cyan);
+}
+
+/* Custom VODKA LOW SPECS Splash */
+.vls-splash-card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 28px 36px;
+  animation: vlsSplashIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.vls-splash-v {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 22px;
+  background: var(--vls-grad);
+  color: #07080d;
+  font: 900 48px/1 var(--font-display, var(--font-sans));
+  box-shadow:
+    0 12px 42px rgb(255 77 158 / 0.52),
+    0 0 64px rgb(92 235 255 / 0.25);
+}
+
+.vls-splash-title {
+  font: 900 32px/1.05 var(--font-display, var(--font-sans));
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: var(--vls-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.vls-splash-sub {
+  font: 600 12px/1.3 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(232 226 244 / 0.78);
+}
+
+@keyframes vlsSplashIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* MSI 4-6 GB Quick Presets Card on Play Tab */
+.vls-msi-card {
+  position: relative;
+  border-radius: 16px;
+  padding: 18px 20px;
+  background:
+    linear-gradient(145deg, rgb(255 77 158 / 0.09) 0%, rgb(15 17 30 / 0.76) 44%, rgb(92 235 255 / 0.07) 100%);
+  border: 1px solid rgb(255 77 158 / 0.32);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.28);
+  backdrop-filter: blur(18px);
+}
+
+.vls-msi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.vls-msi-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.vls-msi-title {
+  font: 800 14px/1.2 var(--font-display, var(--font-sans));
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg);
+}
+
+.vls-msi-sub {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+.vls-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font: 700 11px/1 var(--font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border: 1px solid rgb(255 77 158 / 0.45);
+  background: rgb(255 77 158 / 0.14);
+  color: #ffc5e0;
+}
+
+.vls-tier-pill[data-tier="4gb"] {
+  border-color: rgb(255 77 158 / 0.65);
+  background: linear-gradient(90deg, rgb(255 77 158 / 0.24), rgb(92 235 255 / 0.14));
+  color: #ffffff;
+}
+
+.vls-tier-pill[data-tier="6gb"] {
+  border-color: rgb(92 235 255 / 0.55);
+  background: rgb(92 235 255 / 0.14);
+  color: #d6fbff;
+}
+
+.vls-tier-pill[data-tier="8gb"],
+.vls-tier-pill[data-tier="high"] {
+  border-color: var(--border-strong);
+  background: rgb(255 255 255 / 0.05);
+  color: var(--fg-muted);
+}
+
+.vls-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 960px) {
+  .vls-preset-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.vls-preset-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  text-align: left;
+  border: 1px solid var(--border);
+  background: rgb(12 14 24 / 0.72);
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+}
+
+.vls-preset-btn:hover:not(:disabled) {
+  border-color: rgb(255 77 158 / 0.75);
+  background: rgb(24 18 38 / 0.9);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgb(255 77 158 / 0.18);
+}
+
+.vls-preset-btn.is-active {
+  border-color: var(--vls-pink);
+  background: linear-gradient(135deg, rgb(255 77 158 / 0.2) 0%, rgb(92 235 255 / 0.09) 100%);
+  box-shadow: 0 0 0 1px rgb(255 77 158 / 0.35) inset;
+}
+
+.vls-preset-badge {
+  font: 700 10px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vls-cyan);
+}
+
+.vls-preset-btn.is-active .vls-preset-badge {
+  color: #ff9ccc;
+}
+
+.vls-preset-title {
+  font: 700 13.5px/1.2 var(--font-sans);
+  color: var(--fg);
+}
+
+.vls-preset-desc {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--fg-muted);
+}
+
+.vls-top-github-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font: 600 11.5px/1 var(--font-sans);
+  color: #ffc5e0;
+  border: 1px solid rgb(255 77 158 / 0.38);
+  background: rgb(255 77 158 / 0.12);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.vls-top-github-btn:hover {
+  background: rgb(255 77 158 / 0.22);
+  border-color: rgb(255 77 158 / 0.7);
+}
+
+/* VODKA LOW SPECS NATIVE 1.0 Update & Announcement Modal */
+.vls-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(5 6 14 / 0.78);
+  backdrop-filter: blur(12px);
+}
+
+.vls-modal {
+  width: min(580px, 100%);
+  border-radius: 18px;
+  padding: 24px 26px;
+  background:
+    radial-gradient(ellipse 90% 60% at 15% 0%, rgb(255 77 158 / 0.16), transparent 60%),
+    radial-gradient(ellipse 80% 60% at 95% 100%, rgb(92 235 255 / 0.12), transparent 60%),
+    #0c0e18;
+  border: 1px solid rgb(255 77 158 / 0.45);
+  box-shadow:
+    0 24px 64px rgb(0 0 0 / 0.65),
+    0 0 0 1px rgb(255 255 255 / 0.06) inset;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: vlsSplashIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.vls-modal-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.vls-modal-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgb(255 77 158 / 0.16);
+  border: 1px solid rgb(255 77 158 / 0.45);
+  color: #ffc5e0;
+  font: 700 10.5px/1 var(--font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.vls-modal-title {
+  font: 800 20px/1.2 var(--font-display, var(--font-sans));
+  background: linear-gradient(95deg, #ffffff 0%, #ffb5d8 55%, #9ff4ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.vls-modal-lead {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--fg);
+}
+
+.vls-modal-highlights {
+  list-style: none;
+  margin: 0;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: rgb(16 19 34 / 0.85);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--fg-muted);
+}
+
+.vls-modal-highlights li strong {
+  color: var(--fg);
+}
+
+.vls-modal-note {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg-subtle);
+}
+
+.vls-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}

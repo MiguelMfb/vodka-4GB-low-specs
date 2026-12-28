@@ -1,14 +1,4 @@
-*
-!/.gitignore
-!/README.md
-!/LICENSE
-!/msi-4.1.patch
-!/profiles/
-!/profiles/*.json
-!/presets/
-!/presets/*.ini
-
-# Tequila / Rust / Launcher
+# Build outputs & dependencies
 /target/
 /native/target/
 /dist/
@@ -18,7 +8,9 @@ node_modules/
 /apps/launcher/dist/
 /launcher/src-tauri/target/
 /launcher/dist/
+/launcher/.xwin-cache/
 
+# Artifacts & game files (never committed)
 *.log
 *.part
 *.zip
@@ -31,7 +23,7 @@ node_modules/
 *.xvd
 *.xs
 
-# Local runtime downloads and game-derived data.
+# Local runtime downloads and game-derived data
 /D3D12/
 /dlss/
 /fsr/
@@ -45,5 +37,3 @@ node_modules/
 /logs/
 /saves/
 /storage/
-
-/launcher/.xwin-cache/
